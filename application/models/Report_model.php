@@ -24,7 +24,8 @@ class Report_model extends CI_Model {
 		`meter_details`.`customer_name` AS `customer_name`
 		 from `meter_details`
 		 where
-		 meter_site_name = ".$this->db->escape($location_id)."");
+		 meter_site_name = ".$this->db->escape($location_id)."
+ LIMIT 5001");
 		
 		return $query->result_array();
 
@@ -41,7 +42,8 @@ class Report_model extends CI_Model {
 		  physical_location
 		   from meter_details
 		    where
-		 meter_site_name = ".$this->db->escape($business_entity)."");
+		 meter_site_name = ".$this->db->escape($business_entity)."
+ LIMIT 5001");
 		
 		return $query->result_array();
 
@@ -58,7 +60,8 @@ class Report_model extends CI_Model {
 		  building_description as building_description
 		   from meter_details
 		    where
-		 meter_site_name = ".$this->db->escape($business_entity)." and building_description!='' ORDER BY building asc");
+		 meter_site_name = ".$this->db->escape($business_entity)." and building_description!='' ORDER BY building asc
+ LIMIT 5001");
 		return $query->result_array();
 		
 	}  
@@ -88,7 +91,7 @@ class Report_model extends CI_Model {
 	location = ".$this->db->escape($meter_location)." and 
 	datetime >= ".$this->db->escape($date_start)." and
 	datetime <= ".$this->db->escape($date_end)."
-	order by datetime ASC
+	order by datetime ASC LIMIT 5001
 	" );
 	$row_count = $query_meter_logs->num_rows();
 	if($query_meter_logs->num_rows()>0)
@@ -210,6 +213,7 @@ class Report_model extends CI_Model {
 	a.location = ".$this->db->escape($meter_location)." AND 
 	a.`datetime` >= ".$this->db->escape($start_date)." AND 
 	b.meter_id = ".$this->db->escape($meter_id)." AND 
+	b.location = ".$this->db->escape($meter_location)." AND
 	b.`datetime` >= ".$this->db->escape($end_date)." LIMIT 0,1");
 
 
@@ -571,7 +575,7 @@ class Report_model extends CI_Model {
 	if($building_list == 'All'){
 		$building_query = "";
 	}else{
-		$building_query = " and building = '$building_list'";
+		$building_query = " and building = ".$this->db->escape($building_list)."";
 	}
 	
 	/**/
@@ -592,9 +596,9 @@ class Report_model extends CI_Model {
 			from `meter_data`
 				/*USE INDEX(idx_name)*/
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		  ORDER BY `datetime` DESC
 			LIMIT 0,1 
 			) as `wh_total`,
@@ -604,23 +608,23 @@ class Report_model extends CI_Model {
 			from `meter_data` 
 				/*USE INDEX(idx_name)*/
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		   ORDER BY `datetime` DESC 
 			LIMIT 0,1 
 			) as `datetime` 
 			from meter_details 
 			/*USE INDEX(meter_name_characteristic_site)*/
-			where meter_site_name = '$meter_location'
-			 and meter_role = '$meter_role'
+			where meter_site_name = ".$this->db->escape($meter_location)."
+			 and meter_role = ".$this->db->escape($meter_role)."
 			 and measuring_point != 0 
 			 and contract_number!= '' 
 			 and customer_name!=''
 			 and ro_valid_to >= CURRENT_TIMESTAMP AND ro_valid_to <= ro_valid_to 
 			 and meter_status = 'Active'
 			 $building_query
-			 ORDER BY customer_name ASC";
+			 ORDER BY customer_name ASC LIMIT 5001";
 
 
 
@@ -648,6 +652,7 @@ class Report_model extends CI_Model {
 	$past_two_months_date = "$past_two_months 10:14:59";
 	
 	
+	 $building_query = $building_list === 'All' ? '' : ' AND building = '.$this->db->escape($building_list);
 	 $query_meter_logs_from = "
 		SELECT 	meter_name,
 		`customer_name`,    
@@ -660,9 +665,9 @@ class Report_model extends CI_Model {
 			`wh_total`
 			from `meter_data`
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		  ORDER BY `datetime` DESC
 			LIMIT 0,1 
 			) as `current_reading`,
@@ -672,9 +677,9 @@ class Report_model extends CI_Model {
 			`datetime`
 			from `meter_data` 
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		   ORDER BY `datetime` DESC 
 			LIMIT 0,1 
 			) as `current_reading_datetime`,
@@ -684,9 +689,9 @@ class Report_model extends CI_Model {
 			`wh_total`
 			from `meter_data`
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$prev_month_date'
+			`datetime` <= ".$this->db->escape($prev_month_date)."
 		  ORDER BY `datetime` DESC
 			LIMIT 0,1 
 			) as `prev_reading`,
@@ -695,9 +700,9 @@ class Report_model extends CI_Model {
 			`datetime`
 			from `meter_data` 
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$prev_month_date'
+			`datetime` <= ".$this->db->escape($prev_month_date)."
 		   ORDER BY `datetime` DESC 
 			LIMIT 0,1 
 			) as `prev_reading_datetime`,
@@ -707,9 +712,9 @@ class Report_model extends CI_Model {
 			`wh_total`
 			from `meter_data`
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$past_two_months_date'
+			`datetime` <= ".$this->db->escape($past_two_months_date)."
 		  ORDER BY `datetime` DESC
 			LIMIT 0,1 
 			) as `past_two_months_reading`,
@@ -718,18 +723,18 @@ class Report_model extends CI_Model {
 			`datetime`
 			from `meter_data` 
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$past_two_months_date'
+			`datetime` <= ".$this->db->escape($past_two_months_date)."
 		   ORDER BY `datetime` DESC 
 			LIMIT 0,1 
 			) as `past_two_months_reading_datetime`
 			
 			from meter_details 
-			where meter_site_name = '$meter_location'
-			 and meter_role = '$meter_role'
+			where meter_site_name = ".$this->db->escape($meter_location)."
+			 and meter_role = ".$this->db->escape($meter_role)."
 			 and meter_status = 'Active'
-			 ORDER BY customer_name ASC";
+			 $building_query ORDER BY customer_name ASC LIMIT 5001";
 
     $res = $this->db->query($query_meter_logs_from);
 	return $res->result_array();
@@ -756,7 +761,7 @@ class Report_model extends CI_Model {
 	if($building_list == 'All' || $building_list == ''){
 		$building_query = "";
 	}else{
-		$building_query = " and building = '$building_list'";
+		$building_query = " and building = ".$this->db->escape($building_list)."";
 	}
 	
 	/**/
@@ -777,9 +782,9 @@ class Report_model extends CI_Model {
 			from `meter_data`
 				/*USE INDEX(idx_name)*/
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		  ORDER BY `datetime` DESC
 			LIMIT 0,1 
 			) as `wh_total`,
@@ -789,19 +794,19 @@ class Report_model extends CI_Model {
 			from `meter_data` 
 				/*USE INDEX(idx_name)*/
 				where  
-				`location` = '$meter_location' and
+				`location` = ".$this->db->escape($meter_location)." and
 				 `meter_id` = meter_name and 
-			`datetime` <= '$start_date'
+			`datetime` <= ".$this->db->escape($start_date)."
 		   ORDER BY `datetime` DESC 
 			LIMIT 0,1 
 			) as `datetime` 
 			from meter_details 
 			/*USE INDEX(meter_name_characteristic_site)*/
-			where meter_site_name = '$meter_location'
-			 and meter_role = '$meter_role'
+			where meter_site_name = ".$this->db->escape($meter_location)."
+			 and meter_role = ".$this->db->escape($meter_role)."
 			 and meter_status = 'Active'
 			 $building_query
-			 ORDER BY customer_name ASC";
+			 ORDER BY customer_name ASC LIMIT 5001";
 
     $rr = $this->db->query($query_meter_logs_from);
 	return $rr->result_array();
@@ -823,7 +828,8 @@ class Report_model extends CI_Model {
 	
 	@$query_gateway = $this->db->query("SELECT * FROM meter_rtu
 	   WHERE
-		rtu_site_name = ".$this->db->escape($meter_location)."");
+		rtu_site_name = ".$this->db->escape($meter_location)."
+ LIMIT 5001");
 	return $query_gateway->result_array(); 
 	
 	}
@@ -834,7 +840,8 @@ class Report_model extends CI_Model {
 	
 	@$query_gateway = $this->db->query("SELECT * FROM meter_details
 	   WHERE
-		rtu_sn_number_id = ".$this->db->escape($id)."");
+		rtu_sn_number_id = ".$this->db->escape($id)."
+ LIMIT 5001");
 	return $query_gateway->result_array(); 
 	
 	}
@@ -847,7 +854,8 @@ class Report_model extends CI_Model {
 	   WHERE
 		meter_site_name = ".$this->db->escape($site_code)." and
 			physical_location = ".$this->db->escape($physical_location)." and
-				 rtu_sn_number !='unassigned'");
+				 rtu_sn_number !='unassigned'
+ LIMIT 5001");
 	return $query_gateway->result_array(); 
 	
 	}
@@ -862,7 +870,7 @@ class Report_model extends CI_Model {
 	{
 		
 	 $query_meter_logs_from = "
-		SELECT 	* from meter_details where meter_site_name = '$meter_location' and meter_role = 'Client Meter' ORDER BY rental_object ASC";
+		SELECT 	* from meter_details where meter_site_name = ".$this->db->escape($meter_location)." and meter_role = 'Client Meter' ORDER BY rental_object ASC LIMIT 5001";
     $rr = $this->db->query($query_meter_logs_from);
 	return $rr->result_array();
 
@@ -881,7 +889,8 @@ class Report_model extends CI_Model {
 	 FROM meter_details where meter_site_id = ".$this->db->escape($site_id)." 
 	 and /*meter_status = 'Active' and*/
 	 TIMEDIFF('$server_time', `last_log_update`) >= '23:59:59'
-	 order by  last_log_update DESC");
+	 order by  last_log_update DESC
+ LIMIT 5001");
 	
 	return $query_check_meter_exist->result_array(); 
 	 
@@ -899,7 +908,8 @@ class Report_model extends CI_Model {
 	 FROM meter_details where meter_site_id = ".$this->db->escape($site_id)." and
 	 rtu_sn_number_id = ".$this->db->escape($rtu_id)." and 
 	 TIMEDIFF('$server_time', `last_log_update`) >= '23:59:59'
-	 order by  last_log_update DESC");
+	 order by  last_log_update DESC
+ LIMIT 5001");
 	
 	return $query_check_meter_exist->result_array(); 
 	 
@@ -926,7 +936,8 @@ class Report_model extends CI_Model {
 			 where 
 		 TIMEDIFF('$server_time', `last_log_update`) >= '23:59:59'
 		 and last_log_update!='0000-00-00 00:00:00'
-			order by  last_log_update DESC");
+			order by  last_log_update DESC
+ LIMIT 5001");
 		
 		return $query_check_meter_exist->result_array(); 
 		 
@@ -949,7 +960,8 @@ class Report_model extends CI_Model {
 			 `rtu_site_id` = ".$this->db->escape($site_id)." and
 		 TIMEDIFF('$server_time', `last_log_update`) >= '23:59:59'
 		  and last_log_update!='0000-00-00 00:00:00'
-			order by  last_log_update DESC");
+			order by  last_log_update DESC
+ LIMIT 5001");
 		
 		return $query_check_meter_exist->result_array(); 
 		 

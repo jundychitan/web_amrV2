@@ -1,7 +1,8 @@
+<script src="<?php echo htmlspecialchars(base_url('assets/report_downloads.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <script type="text/javascript"> 
 // Ajax post 
-function showResult() {
-event.preventDefault();	
+function showResult(clickEvent) {
+if (clickEvent) { clickEvent.preventDefault(); }
 var business_entity = $("#meter").val();
 var list_type = $("#list_type").val();
         if (window.XMLHttpRequest) {
@@ -12,13 +13,15 @@ var list_type = $("#list_type").val();
             xmlhttp = new ActiveXObject("Microsoft.XMLHTTP");
         }
         xmlhttp.onreadystatechange = function() {
-            if (xmlhttp.readyState == 4 && xmlhttp.status == 200) {
+            if (xmlhttp.readyState != 4) { return; }
+            if (xmlhttp.status == 200) {
                 document.getElementById("report_result").innerHTML = xmlhttp.responseText;
             }else{
-				document.getElementById("report_result").innerHTML = "<div align='center'><b>* * * Loading * * *</b></div>";
+				document.getElementById("report_result").textContent = window.ReportDownloads.message(xmlhttp.status);
 			}
         };
-        xmlhttp.open("GET","<?php echo base_url(); ?>" + "index.php/Report_action/"+list_type+"?business_entity="+business_entity,true);
+        document.getElementById("report_result").textContent = "Loading...";
+        xmlhttp.open("GET","<?php echo base_url(); ?>" + "index.php/Report_action/"+list_type+"?business_entity="+encodeURIComponent(business_entity),true);
         xmlhttp.send();
 }
 </script>
@@ -87,7 +90,7 @@ tr.report th {
          <div class="col-md-2"> 
           <div class="form-group">
              <label>&nbsp;</label><br />
-            <button class="btn btn-default" type="button" name="create_report_btn" id="create_report_btn" onclick="showResult();">Submit</button>
+            <button class="btn btn-default" type="button" name="create_report_btn" id="create_report_btn" onclick="showResult(event);">Submit</button>
              </div>
          </div>
     </div>  

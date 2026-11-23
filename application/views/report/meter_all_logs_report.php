@@ -1,3 +1,4 @@
+<script src="<?php echo htmlspecialchars(base_url('assets/report_downloads.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <script type="text/javascript"> 
 /* Ajax post */
 $(document).ready(function() {

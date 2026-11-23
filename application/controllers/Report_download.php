@@ -10,6 +10,7 @@ class Report_download extends CI_Controller {
         $this->load->library('location_report');
         $this->load->model('report_download_model');
         $this->load->model('Report_model');
+        $this->load->library('report_exports');
     }
 
     public function index($token = NULL) {
@@ -33,41 +34,52 @@ class Report_download extends CI_Controller {
             return;
         }
         $request = $this->location_report->resolve($this->session, $token, $identity);
+        $generic = FALSE;
+        if ($request === NULL) {
+            $request = $this->report_exports->resolve($token, $identity);
+            $generic = $request !== NULL;
+        }
         if ($request === NULL) {
             $this->error(404, 'Report unavailable. Generate the report again.');
             return;
         }
         try {
-            $site = $this->report_download_model->authorized_site($identity['id'], $identity['role'], $request['site']);
-            if ($site === NULL) {
-                $this->error(403, 'Report access denied.');
-                return;
-            }
-            $records = $this->Report_model->meter_location_report_query_procedure_limit(
-                $site['site_code'], $request['from'], $request['to'],
-                $request['meter_role'], $request['sap_info'], $request['building']);
-            if (!$records) {
-                $this->error(404, 'Report unavailable. Generate the report again.');
-                return;
-            }
-            $rows = $this->location_report->rows($records);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_write_close();
-            }
-            $download = $this->location_report->open_download($site, $rows, $request);
+            $download = $generic ? $this->report_exports->open_download($request, $identity)
+                                 : $this->location_download($request, $identity);
             $this->download_stream = $download['stream'];
             $this->output->set_status_header(200)
-                ->set_header('Content-Type: '.Location_report::MIME)
-                ->set_header('Content-Disposition: attachment; filename="Location-report.xlsx"')
+                ->set_header('Content-Type: '.$download['mime'])
+                ->set_header('Content-Disposition: attachment; filename="'.$download['filename'].'"')
                 ->set_header('Content-Length: '.$download['size'])->set_output('');
+        } catch (Report_access_denied $error) {
+            $this->report_exports->close();
+            $this->error(403, 'Report access denied.');
+        } catch (Report_unavailable $error) {
+            $this->report_exports->close();
+            $this->error(404, 'Report unavailable. Generate the report again.');
         } catch (LengthException $error) {
             $this->location_report->close();
+            $this->report_exports->close();
             $this->error(422, 'Report is too large. Choose a narrower filter.');
         } catch (Throwable $error) {
             $this->location_report->close();
-            log_message('error', 'Protected Location report download failed.');
+            $this->report_exports->close();
+            log_message('error', 'Protected report download failed.');
             $this->error(503, 'Unable to generate the report. Please try again later.');
         }
+    }
+
+    private function location_download(array $request, array $identity) {
+        $site = $this->report_download_model->authorized_site($identity['id'], $identity['role'], $request['site']);
+        if ($site === NULL) { throw new Report_access_denied('Report access denied.'); }
+        $records = $this->Report_model->meter_location_report_query_procedure_limit(
+            $site['site_code'], $request['from'], $request['to'],
+            $request['meter_role'], $request['sap_info'], $request['building']);
+        if (!$records) { throw new Report_unavailable('No report rows.'); }
+        $rows = $this->location_report->rows($records);
+        if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }
+        return $this->location_report->open_download($site, $rows, $request)
+            + array('mime' => Location_report::MIME, 'filename' => 'Location-report.xlsx');
     }
 
     private function error($status, $message) {
@@ -83,6 +95,7 @@ class Report_download extends CI_Controller {
                 fpassthru($this->download_stream);
             } finally {
                 $this->location_report->close();
+                $this->report_exports->close();
                 $this->download_stream = NULL;
             }
         } else {

@@ -41,17 +41,20 @@ class Fixture extends CI_Controller {
         $this->output->set_output('synthetic login');
     }
     public function expire() {
-        $records = $this->session->userdata('location_report_downloads');
-        foreach ($records as &$record) { $record['expires'] = 0; }
-        unset($record);
-        $this->session->set_userdata('location_report_downloads', $records);
+        foreach (array('location_report_downloads', 'protected_report_requests') as $key) {
+            $records = $this->session->userdata($key);
+            if (!is_array($records)) { continue; }
+            foreach ($records as &$record) { $record['expires'] = 0; }
+            unset($record);
+            $this->session->set_userdata($key, $records);
+        }
     }
     public function revoke() { $this->db->query("DELETE FROM meter_site_user WHERE user_id = '2'"); }
     public function fail($value = '1') { $this->db->query('UPDATE fixture_flags SET fail = ?', array($value)); }
     public function empty_rows() { $this->db->query('DELETE FROM fixture_rows'); }
     public function stats() {
         $this->output->set_content_type('application/json')->set_output(json_encode(array(
-            'temporary_exports' => count(glob(TEST_PRIVATE.'/amr-location-*')),
+            'temporary_exports' => count(glob(TEST_PRIVATE.'/amr-location-*')) + count(glob(TEST_PRIVATE.'/amr-export-*')),
             'request_count' => count($this->session->userdata('location_report_downloads') ?: array())
         )));
     }
@@ -88,16 +91,24 @@ $autoload = array('packages'=>array(), 'libraries'=>array('database','session'),
 """)
     write(app / "config/routes.php", "<?php $route['default_controller']='fixture/ping';\n")
     write(app / "config/location_report.php", "<?php $config=array('temporary_root'=>TEST_PRIVATE);\n")
+    write(app / "config/report_exports.php", "<?php $config=array('temporary_root'=>TEST_PRIVATE);\n")
     write(app / "config/database.php", "<?php $active_group='default'; $query_builder=TRUE; "
           "$db['default']=array('dbdriver'=>'sqlite3','database'=>" +
           json.dumps(str(temp / "fixture.sqlite").replace("\\", "/")) +
           ",'db_debug'=>FALSE,'pconnect'=>FALSE,'save_queries'=>TRUE);\n")
     for relative in ("controllers/Report_action.php", "controllers/Report_download.php",
-                     "models/Report_download_model.php", "libraries/Location_report.php"):
+                     "models/Report_download_model.php", "libraries/Location_report.php",
+                     "libraries/Report_exports.php", "libraries/Report_requests.php", "libraries/Report_artifact.php",
+                     "libraries/Report_data.php", "libraries/Report_renderer.php"):
         destination = app / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "application" / relative, destination)
-    write(app / "models/Report_model.php", FIXTURE_MODEL)
+    renderer = (ROOT / "application/libraries/Report_renderer.php").read_text()
+    columns = sorted(set(re.findall(r"\[['\"]([a-zA-Z_][a-zA-Z_0-9]*)['\"]\]", renderer)))
+    write(app / "models/Report_model.php",
+          "<?php $GLOBALS['fixture_report_columns']=" + "json_decode(" + json.dumps(json.dumps(columns)) + ",TRUE); "
+          "require_once " + json.dumps(str(ROOT / "tests/report_export_fixture.php").replace("\\", "/")) +
+          "; class Report_model extends Report_export_fixture {}")
     write(app / "controllers/Fixture.php", FIXTURE_CONTROLLER)
     write(app / "third_party/PHPExcel/PHPExcel.php",
           "<?php require_once " + json.dumps(str(ROOT / "application/third_party/PHPExcel/PHPExcel.php").replace("\\", "/")) + ";")
@@ -132,8 +143,15 @@ CREATE TABLE user_tb (id INTEGER, user_type TEXT, user_access TEXT);
 INSERT INTO user_tb VALUES (1,'Admin','Selected'),(2,'BA','Selected'),(3,'BA','Selected'),(4,'Client','All');
 CREATE TABLE meter_site (id INTEGER, site_code TEXT, site_name TEXT, business_entity TEXT);
 INSERT INTO meter_site VALUES (1,'SITE','<b>Site Name</b>','Business'),(2,'OTHER','Other','Business');
+INSERT INTO meter_site VALUES (3,'ROBINSONS','Robinsons','ROBINSONS');
 CREATE TABLE meter_site_user (user_id TEXT, meter_site_id INTEGER);
 INSERT INTO meter_site_user VALUES ('2',1);
+CREATE TABLE meter_details (id INTEGER, meter_name TEXT, meter_site_id INTEGER, meter_site_name TEXT);
+INSERT INTO meter_details VALUES (10,'000123',1,'SITE'),(20,'000123',2,'OTHER'),(30,'000123',3,'ROBINSONS');
+CREATE TABLE meter_rtu (id INTEGER, rtu_site_id INTEGER);
+INSERT INTO meter_rtu VALUES (42,1),(43,3);
+CREATE TABLE user_client_meter_access (user_id INTEGER, meter_id INTEGER);
+INSERT INTO user_client_meter_access VALUES (4,10);
 CREATE TABLE fixture_flags (fail INTEGER);
 INSERT INTO fixture_flags VALUES (0);
 CREATE TABLE fixture_rows (
@@ -151,9 +169,9 @@ def client():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def request(opener, base, path, expected=200, method="GET"):
+def request(opener, base, path, expected=200, method="GET", data=None):
     try:
-        response = opener.open(urllib.request.Request(base + path, method=method), timeout=20)
+        response = opener.open(urllib.request.Request(base + path, method=method, data=data), timeout=20)
     except urllib.error.HTTPError as error:
         response = error
     with response:

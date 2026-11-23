@@ -1639,9 +1639,8 @@ directories and removed after streaming, exceptions and normal PHP shutdown.
 A force-killed process cannot run cleanup; normal OS temporary-file retention
 remains the fallback in that exceptional case.
 
-This implementation migrates Location Report only. Other legacy reports still
-require separate authorization/export migration and must not be made public
-to work around a 403. There are no Apache, routing or database-schema changes.
+The protected flow covers Location Report and all remaining active browser
+report downloads. There are no Apache, routing or database-schema changes.
 After deploying, regenerate the Location preview to obtain a new protected
 link; old direct workbook links remain blocked.
 
@@ -1650,9 +1649,52 @@ Validation uses disposable local fixtures only:
 ```powershell
 python tests/run_php84_tests.py --php "C:\Users\Jun\.config\herd\bin\php84\php.exe"
 node tests/location_report_ui_test.js
+node tests/report_exports_ui_test.js
 ```
 
 The offline runner includes PHP unit/XLSX tests and actual CodeIgniter
 session/controller HTTP checks on localhost. Reading rows are synthetic in
 the HTTP fixture; real MariaDB aggregation and authenticated MARIGOLD browser
 acceptance still require separate verification. No live user data is used.
+
+### All browser report exports
+
+The shared service in `application/libraries/Report_exports.php` covers raw
+readings, 15-minute demand, hourly demand/consumption, daily consumption,
+legacy fixed-width SAP, current SAP CSV (including Robinsons), meter master,
+as-built plans, meter lists, offline meters and offline gateways. Existing
+preview URLs remain available. Direct workbook URLs authorize first and issue
+a 303 redirect to a protected session-bound request. The old arbitrary
+`file_name` SAP endpoint remains forbidden; regenerate its preview instead.
+
+Selected-site access is checked again on download. Site-wide exports are not
+available to client roles; a client single-meter export requires an explicit
+`user_client_meter_access.meter_id` grant. Name-only or ambiguous legacy grants
+are not broadened automatically. All-site offline requests (`site_id=0`) require
+Admin or current global reporting access. Gateway IDs must belong to the
+authorized site, and single-meter IDs/names cannot cross site boundaries.
+
+Legacy builders now live in a non-routable renderer library. Their XLSX
+columns/sheet groups, safe legacy attachment/sheet names and SAP field order are retained; CSV data is quoted and
+formula-like text neutralized. Workbook text is formula-safe, sheet titles
+are bounded/unique, and legacy preview HTML uses a strict allowlist. The
+existing patched PHPExcel library is used for every workbook, not an
+unavailable PhpSpreadsheet autoloader. Hourly end readings are constrained to
+the authorized site; SAP filters are escaped and bounded.
+
+Previews never save shared files. Downloads regenerate validated requests,
+write one private temporary artifact outside the web root, and clean it after
+streaming or exceptions/PHP shutdown. Export requests have a separate bounded
+registry of 20 entries, expire after one hour, and are tied to the local user,
+role and browser session. Outputs are capped at 50 MiB, report queries at
+5,000 rows, interval reports at 5,000 buckets, and grouped workbooks at 100
+sheets. Narrow filters when those limits are reached. Normal OS temp retention
+is still required for the exceptional case of a force-killed process.
+
+Device RTU CSV/config endpoints and upload/template assets are not browser
+report downloads and are unchanged. Inactive archive controller filenames
+are not routes. The inventory regression test checks that every active browser
+attachment is delivered by `Report_download` and every report family has real
+localhost HTTP format coverage. Actual MariaDB results and production consumer
+acceptance (especially SAP/Robinsons field layouts) must still be verified
+before rollout. Do not remove Apache's report-directory denial.

@@ -52,12 +52,14 @@ def main():
                        "gateway_enrollment_test.php",
                        "meter_upload_page_test.php",
                        "report_download_test.php",
+                       "report_exports_test.php",
                        "mariadb118_policy_test.php"):
             run([binary, "-d", "error_reporting=32767", str(ROOT / "tests" / script)])
         run([binary, "-d", "error_reporting=32767",
              str(ROOT / "tests/php84_spreadsheet_test.php"), "Classes"])
         run([sys.executable, str(ROOT / "tests/meter_import_http_test.py"), "--php", binary])
         run([sys.executable, str(ROOT / "tests/report_download_http_test.py"), "--php", binary])
+        run([sys.executable, str(ROOT / "tests/all_report_download_http_test.py"), "--php", binary])
         run([sys.executable, "-m", "unittest", "discover", "-s",
              str(ROOT / "tests"), "-p", "test_*.py", "-v"])
         print("PASS: all offline PHP 8.4 compatibility checks.")

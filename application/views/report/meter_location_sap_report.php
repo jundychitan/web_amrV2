@@ -1,6 +1,7 @@
+<script src="<?php echo htmlspecialchars(base_url('assets/report_downloads.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <script type="text/javascript"> 
-function showResult() {
-event.preventDefault();	
+function showResult(clickEvent) {
+if (clickEvent) { clickEvent.preventDefault(); }
 var date_start = $("#date_start").val();
 var meter = $("#meter").val();
 var meter_role = $("#meter_role").val();
@@ -15,13 +16,15 @@ var building_list = $("#building_list").val();
             xmlhttp = new ActiveXObject("Microsoft.XMLHTTP");
         }
         xmlhttp.onreadystatechange = function() {
-            if (xmlhttp.readyState == 4 && xmlhttp.status == 200) {
+            if (xmlhttp.readyState != 4) { return; }
+            if (xmlhttp.status == 200) {
                 document.getElementById("report_result").innerHTML = xmlhttp.responseText;
             }else{
-				document.getElementById("report_result").innerHTML = "<div align='center'><b>* * * Loading * * *</b></div>";
+				document.getElementById("report_result").textContent = window.ReportDownloads.message(xmlhttp.status);
 			}
         };
-        xmlhttp.open("GET","<?php echo base_url(); ?>" + "index.php/Report_action/"+sap_version+"?meter_name="+meter+"&meter_role="+meter_role+"&date_start="+date_start+"&building_list="+building_list,true);
+        document.getElementById("report_result").textContent = "Loading...";
+        xmlhttp.open("GET","<?php echo base_url(); ?>" + "index.php/Report_action/"+sap_version+"?meter_name="+encodeURIComponent(meter)+"&meter_role="+encodeURIComponent(meter_role)+"&date_start="+encodeURIComponent(date_start)+"&building_list="+encodeURIComponent(building_list),true);
         xmlhttp.send();
 
 }
@@ -169,7 +172,7 @@ tr.report th {
         
         <div class="col-md-8"> 
         <br />
-     	&nbsp;<button class="btn btn-default" type="button" name="create_report_btn" id="create_report_btn" onclick="showResult();">Submit</button>
+        &nbsp;<button class="btn btn-default" type="button" name="create_report_btn" id="create_report_btn" onclick="showResult(event);">Submit</button>
         </div>
         <div class="col-md-2"> 
          </div>
