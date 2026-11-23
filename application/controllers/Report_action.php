@@ -1419,266 +1419,53 @@ REMOVE AUGUST 11, 2020
 	/*SITE REPORT in DATE RANGE*/
 	public function meter_location_report_post()
 	{
-	
-	if($this->session->userdata('currently_logged_in_as')!=''){
-	
-	$this->load->helper('form');
-
-	 //METER DETAILS 
-	 $meter_location = $_GET['meter_name'];
-	 $meter_role = $_GET['meter_role'];
-
-	 $sap_info = $_GET['sap_info'];
-	 $building_list = $_GET['building_list'];
-
-	 $date_log = explode(' - ', $_GET['date_log']);
-
-	if ($meter_location=='')
-	{
-		echo '<center><b>PLEASE SELECT LOCATION</b></center>';
-	}else{
-
-		$date_start = $date_log[0];
-		$date_end = $date_log[1];
-	
-	$cut_off_info = $this->Report_model->query_site_cut_off($meter_location); 
-	$site_name = $cut_off_info['site_name'];
-	$business_entity = $cut_off_info['business_entity'];
-	$site_code = $cut_off_info['site_code'];
-	
-	$data['meter_distinct_by_location_and_meterid'] = $this->Report_model->meter_location_report_query_procedure_limit($meter_location, $date_start, $date_end, $meter_role, $sap_info, $building_list); 
-	if(count($data['meter_distinct_by_location_and_meterid'])==0){
-	?>
-    <div class="col-md-12">
-    	<div class="row">
-    		<div class="col-md-4"> 
-            </div>
-            <div class="col-md-4"> 
-			    <div align="center">
-                <table width="100%">
-                <tr>
-                <td align="center">
-                No Result Found
-                </td>
-                </tr>
-                </table>
-                </div>
-    		<div class="col-md-4"> 
-            </div>
-    		</div>
-    	</div>
-    </div>
-	<?php
-	}else{
-	$report_name = "$meter_location.xlsx";
-	$_report_name = str_replace(' ','%20',$report_name);
-	echo "<div align='right'><a href=" . base_url('/reports/'. $_report_name) . " class='btn btn-primary'>DOWNLOAD</a></div>";
-	
-	require_once APPPATH."/third_party/PHPExcel/PHPExcel.php";
-	
-	$objPHPExcel = new PHPExcel();
-	$objPHPExcel->getProperties()->setCreator("Meter Location Report")
-	->setLastModifiedBy("Meter Location Report")
-	->setTitle("Meter Location Report")
-	->setSubject("Meter Location Report")
-	->setDescription("Meter Location Report")
-	->setKeywords("Meter Location Report") 
-	->setCategory("Meter Location Report");
-
-	$objPHPExcel->getActiveSheet()
-	->setCellValue('B5','=SUM(M:M)');
- 
-	$objPHPExcel->setActiveSheetIndex(0)
-	->setCellValue('A1', 'Report')
-
-	->setCellValue('A2', 'Business Entity')
-	->setCellValue('B2', $business_entity)
-
-	->setCellValue('A3', 'Site Code')
-	->setCellValue('B3', $site_code)
-
-	->setCellValue('A4', 'Site Description')
-	->setCellValue('B4', $site_name)
-
-	->setCellValue('D2', 'Date Start')
-	->setCellValue('E2', $date_start)
-	->setCellValue('D3', 'Date End')
-	->setCellValue('E3', $date_end)
-	->setCellValue('A5', 'Total KWH');
-
-	$objPHPExcel->setActiveSheetIndex(0)->mergeCells('A1:G1');
-	
-	$objPHPExcel->setActiveSheetIndex(0)
-	->setCellValue('A9', '#')
-	->setCellValue('B9', 'Measuring Point')
-	->setCellValue('C9', 'Customer Name')
-	->setCellValue('D9', 'Meter ID')
-	->setCellValue('E9', 'Gateway')
-	->setCellValue('F9', 'Building')
-	->setCellValue('G9', 'Physical Location')
-	->setCellValue('H9', 'Date Start')
-	->setCellValue('I9', 'Start')
-	->setCellValue('J9', 'Date End')
-	->setCellValue('K9', 'End')
-	->setCellValue('L9', 'Multiplier')
-	->setCellValue('M9', 'KWH');
-	  
-	$objPHPExcel->setActiveSheetIndex(0)->mergeCells('D8:F8');
-	$objPHPExcel->setActiveSheetIndex(0)->mergeCells('G8:I8');
-	  
-	$objPHPExcel->getActiveSheet()->getColumnDimension('A')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('B')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('C')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('D')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('E')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('F')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('G')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('H')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('I')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('J')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('L')->setAutoSize(true);
-	/*styling excel*/
-	$objPHPExcel->getActiveSheet(0)->getStyle('A1:N1')->getFont()->setBold(true);   
-	$objPHPExcel->getActiveSheet(0)->getStyle('D2:D3')->getFont()->setBold(true);
-	$objPHPExcel->getActiveSheet(0)->getStyle('G2:G3')->getFont()->setBold(true);
-
-	$objPHPExcel->getActiveSheet(0)->getStyle('A1:A6')->getFont()->setBold(true);
-	$objPHPExcel->getActiveSheet()->getStyle('A9:V9')->getFont()->setBold(true);
-	$objPHPExcel->getActiveSheet()->getStyle('A8:V8')->getFont()->setBold(true);
-	
-	$style = array(
-	'alignment' => array(
-		'horizontal' => PHPExcel_Style_Alignment::HORIZONTAL_CENTER,));
-	
-	$objPHPExcel->getActiveSheet()->getStyle('A1:N1')->applyFromArray($style);
-	$objPHPExcel->getActiveSheet()->getStyle('A9:V9')->applyFromArray($style);
-	$objPHPExcel->getActiveSheet()->getStyle('A8:V8')->applyFromArray($style);
-
-	$no_excl = 10;
-	
-	$n = 1;
-	$this->load->helper('date');
-	$meter_id = $this->input->post('meter_name');
-
-	foreach ($data['meter_distinct_by_location_and_meterid'] as $meter_location_meterid_col): 
-	$meter_location_col = $meter_location_meterid_col['meter_site_name'];
-	$meter_id_col = $meter_location_meterid_col['meter_name'];
-	@$meter_multiplier = $meter_location_meterid_col['meter_multiplier'];
-
-	@$building = $meter_location_meterid_col['building'];
-	@$measuring_point = $meter_location_meterid_col['measuring_point'];
-
-	$client_name = $meter_location_meterid_col['customer_name'];
-	$meter_client_name = "$client_name";
-	
-	$rtu_sn_number_col = $meter_location_meterid_col['rtu_sn_number'];
-	$physical_location_col = $meter_location_meterid_col['physical_location'];
-
-	if($meter_location_meterid_col['min_wh_total'] == 0){
-
-	$_min_wh_total = $meter_location_meterid_col['max_wh_total'];
-	$_max_wh_total = $meter_location_meterid_col['max_wh_total'];
-
-	$min_wh_total = number_format(( $_min_wh_total )+0, 2, '.', '');
-	$max_wh_total = number_format(( $_max_wh_total )+0, 2, '.', '');
-
-	$_date_start = $meter_location_meterid_col['date_end'];
-	$_date_end = $meter_location_meterid_col['date_end'];
- 
-	}else{
-
-	$_min_wh_total = $meter_location_meterid_col['min_wh_total'];
-	$_max_wh_total = $meter_location_meterid_col['max_wh_total'];
-
-	$min_wh_total = number_format(( $_min_wh_total )+0, 2, '.', '');
-	$max_wh_total = number_format(( $_max_wh_total )+0, 2, '.', '');
-
-	$_date_start = $meter_location_meterid_col['date_start'];
-	$_date_end = $meter_location_meterid_col['date_end'];
- 
-	}
-		
-	if($max_wh_total == '0' || $max_wh_total==NULL){
-	$_wh_total=0.00;
-	}else{
-	$_wh_total=number_format(( ($max_wh_total-$min_wh_total) * $meter_multiplier )+0, 2, '.', '');
-	}
-	
-	$consumption_data[] = array('consumption' => $_wh_total);
-	
-	$row_data[] = array('rows' => "<tr><td>$n</td><td>$measuring_point</td><td>$meter_client_name</td><td>$meter_id_col</td><td>$rtu_sn_number_col</td><td>$building</td><td>$physical_location_col</td><td>$_date_start</td><td>$min_wh_total</td><td>$_date_end</td><td>$max_wh_total</td><td>$meter_multiplier</td><td>$_wh_total</td></tr>");
-	
-	$objPHPExcel->setActiveSheetIndex(0)
-	->setCellValue('A'.$no_excl, $n)
-	->setCellValue('B'.$no_excl, $measuring_point)
-	->setCellValue('C'.$no_excl, $meter_client_name)
-	->setCellValue('D'.$no_excl, $meter_id_col)
-	->setCellValue('E'.$no_excl, $rtu_sn_number_col)
-	->setCellValue('F'.$no_excl, $building)
-	->setCellValue('G'.$no_excl, $physical_location_col)
-	->setCellValue('H'.$no_excl, $_date_start)
-	->setCellValue('I'.$no_excl, $min_wh_total)
-	->setCellValue('J'.$no_excl, $_date_end)
-	->setCellValue('K'.$no_excl, $max_wh_total)
-	->setCellValue('L'.$no_excl, $max_wh_total)
-	->setCellValue('M'.$no_excl, $_wh_total);
-	
-	$no_excl++;
-	$n++;
-	endforeach;
-	@$sum_consumption_data = 0;
-	foreach(@$consumption_data as $item) {
-	@$sum_consumption_data += @$item['consumption'];
-	}
-		
-	$objPHPExcel->getActiveSheet()->setTitle('Meter Logs');
-	$objPHPExcel->setActiveSheetIndex(0);
-	$callStartTime = microtime(true);
-	$objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-	//SAVING
-	
-	$objWriter->save(str_replace(__FILE__,"./reports/$report_name",__FILE__));
-	$callEndTime = microtime(true);
-	$callTime = $callEndTime - $callStartTime;
-	$callStartTime = microtime(true);
-	
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Business Entity:</b> $business_entity</div>";
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Site Code:</b> $meter_location</div>";
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Site Name:</b> $site_name</div>";
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Date Start:</b> $date_start</div>";
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Date End:</b> $date_end</div>";
-	echo "<div align='left' style='font-size: 14px;display: flex;'><b style='width: 150px; display: block;'>Total KWh:</b> $sum_consumption_data</div>";
-	echo "<br>";
-	echo "<div class='table-data-span'>";
-	echo "<table class='table' border='1' bordercolor='#bdbdbd'><thead><tr class='report'><th rowspan='2' scope='col'>#</th><th rowspan='2' scope='col'>Measuring Point</th><th rowspan='2' scope='col'>Customer</th><th rowspan='2' scope='col'>Meter ID</th><th rowspan='2' scope='col'>Gateway</th><th rowspan='2' scope='col'>Building</th><th scope='col'>Physical Location</th><th scope='col'>Date Start</th><th scope='col'>Start</th><th scope='col'>Date End</th><th scope='col'>End</th><th scope='col'>Multiplier</th><th scope='col'>KWh</th></tr></thead><tbody>";  
-	
-	foreach ($row_data as $row_cols): 
-	echo $row_cols['rows'];
-	endforeach;
-	
-	echo "<tr>";
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td></td>"; 
-	echo "<td align='right'><b>Total KWh:</b></td>";
-	echo "<td><b>$sum_consumption_data</b></td>";
-	echo "</tr>";
-	echo "</tbody></table>";
-	echo "</div>";
-	/*$this->output->enable_profiler(TRUE);*/
-	}
-	}
-	}
-	else{
-	redirect('Login/invalid');  
-	}
-	   
+		$this->output->parse_exec_vars = FALSE;
+		$this->output->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('Referrer-Policy: no-referrer')->set_content_type('text/html', 'utf-8');
+		$this->output->enable_profiler(FALSE);
+		if ($this->input->method(TRUE) !== 'GET') {
+			$this->output->set_header('Allow: GET')->set_status_header(405)
+				->set_output('<div role="alert">GET required.</div>');
+			return;
+		}
+		$this->load->library('location_report');
+		$identity = $this->location_report->identity($this->session);
+		if ($identity === NULL) {
+			$this->output->set_status_header(401)->set_output('<div role="alert">Please sign in again.</div>');
+			return;
+		}
+		try {
+			$query = $this->input->get(NULL, FALSE);
+			$request = $this->location_report->parse(is_array($query) ? $query : array());
+			$this->load->model('report_download_model');
+			$site = $this->report_download_model->authorized_site(
+				$identity['id'], $identity['role'], $request['site']);
+			if ($site === NULL) {
+				$this->output->set_status_header(403)->set_output('<div role="alert">Report access denied.</div>');
+				return;
+			}
+			$records = $this->Report_model->meter_location_report_query_procedure_limit(
+				$site['site_code'], $request['from'], $request['to'],
+				$request['meter_role'], $request['sap_info'], $request['building']);
+			if (!$records) {
+				$this->output->set_output('<div align="center">No Result Found</div>');
+				return;
+			}
+			$rows = $this->location_report->rows($records);
+			$token = $this->location_report->register($this->session, $request, $identity);
+			$url = site_url('report_download/index/'.$token);
+			$this->output->set_output($this->location_report->preview($site, $rows, $request, $url));
+		} catch (InvalidArgumentException $error) {
+			$this->output->set_status_header(400)
+				->set_output('<div role="alert">Choose a site, valid dates and report filters.</div>');
+		} catch (LengthException $error) {
+			$this->output->set_status_header(422)
+				->set_output('<div role="alert">Report exceeds 5000 meters. Choose a building filter.</div>');
+		} catch (Throwable $error) {
+			log_message('error', 'Protected Location report preview failed.');
+			$this->output->set_status_header(503)
+				->set_output('<div role="alert">Unable to generate the report. Please try again later.</div>');
+		}
 	}
 	/*
 	METER REPORT PER CUT OFF SAP FORMAT

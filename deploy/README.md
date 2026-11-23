@@ -1575,3 +1575,84 @@ Ordinary `check` and `update` still refuse protected configuration changes.
 Health checks automatically require unauthenticated import-token requests to
 return 401 once the corresponding controllers exist, while retaining the time
 and reading receiver checks configured on MARIGOLD.
+
+### MARIGOLD recurring session cleanup
+
+Custom CodeIgniter session files use the `amr_primark` prefix under
+`/var/lib/web-amr/sessions`. PHP GC is disabled on this deployment, and Debian's
+default `sess_*` cleanup does not match them. Free disk bytes do not prevent
+inode exhaustion when these small files accumulate.
+
+`deploy/session_cleanup.py` is installed separately as the root-owned
+`/usr/local/sbin/web-amr-session-cleanup`. The dedicated root-owned cron file
+`/etc/cron.d/web-amr-session-cleanup`, from `deploy/session_cleanup.cron`, runs
+every 30 minutes with reduced CPU/I/O priority. It preserves 48 hours of
+sessions, skips locked/recent/unexpected files, does not recurse, and never
+reads session contents or logs identifiers. Directory locking prevents
+overlapping manual and cron runs. No PHP-FPM restart is needed.
+
+Run as root on MARIGOLD:
+
+```bash
+/usr/local/sbin/web-amr-session-cleanup --dry-run --max-scan 1000
+journalctl --no-pager -t web-amr-session-cleanup --since today
+df -i /
+```
+
+`--max-scan` bounds diagnostics only; the real cron job scans the whole session
+directory. Scheduled results use sanitized aggregate syslog records:
+`PRUNE_COMPLETE`, `SKIP_OVERLAP`, `PRUNE_ERROR`, and `PRUNE_REVIEW_REQUIRED`.
+Unexpected session configuration/driver changes fail closed and require review.
+The helper warns when inode use remains at least 85% or many filenames no longer
+match the expected scheme. Review the log and `df -i /` periodically; cron is
+not an external alerting service.
+
+To disable only this job, move its dedicated cron file outside `/etc/cron.d`;
+do not stop the shared cron service or modify unrelated crontabs. The helper
+and cron configuration are managed separately from normal app deployments.
+
+### Protected Location Report downloads
+
+The Location Report preview uses an authenticated endpoint at
+`index.php/report_download/index/<token>`. It does not expose the `reports/`
+directory or adopt existing shared workbooks. Keep Apache's report-directory
+deny rules and the disabled legacy filename-based SAP endpoint unchanged.
+
+Each preview registers validated filters under a random, session-bound token.
+Tokens expire after one hour; at most 20 requests are retained per browser
+session. Links are not shareable between users or browser sessions. Preview
+and download both verify the current database user role and site access.
+Admin has global site access; supported non-client reporting roles use their
+current `All` permission or the Location page's local-user-ID/site mapping in
+`meter_site_user`. Revoked site access or a changed role invalidates access.
+
+Downloads regenerate the data from those filters when clicked, so values may
+change after preview as readings arrive. Reports are limited to 366 days,
+5,000 meters, and a 50-MiB XLSX. Select a building to narrow a large report.
+The workbook uses literal text cells for database text, correct numeric
+multiplier/consumption values, and an attachment response with no-store headers.
+Reading and consumption rounding retains the legacy two-decimal report rules,
+but arithmetic never operates on comma-formatted strings. Fractional multiplier
+precision is retained instead of being replaced by the end reading.
+Temporary workbooks are created outside the web root in private random
+directories and removed after streaming, exceptions and normal PHP shutdown.
+A force-killed process cannot run cleanup; normal OS temporary-file retention
+remains the fallback in that exceptional case.
+
+This implementation migrates Location Report only. Other legacy reports still
+require separate authorization/export migration and must not be made public
+to work around a 403. There are no Apache, routing or database-schema changes.
+After deploying, regenerate the Location preview to obtain a new protected
+link; old direct workbook links remain blocked.
+
+Validation uses disposable local fixtures only:
+
+```powershell
+python tests/run_php84_tests.py --php "C:\Users\Jun\.config\herd\bin\php84\php.exe"
+node tests/location_report_ui_test.js
+```
+
+The offline runner includes PHP unit/XLSX tests and actual CodeIgniter
+session/controller HTTP checks on localhost. Reading rows are synthetic in
+the HTTP fixture; real MariaDB aggregation and authenticated MARIGOLD browser
+acceptance still require separate verification. No live user data is used.

@@ -1,0 +1,6 @@
+# MARIGOLD custom CodeIgniter sessions. Keep 48 hours; skip active/locked files.
+# Output is sanitized and sent directly to syslog tag web-amr-session-cleanup.
+SHELL=/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+*/30 * * * * root /usr/bin/nice -n 10 /usr/bin/ionice -c 2 -n 7 /usr/bin/python3 -I -B /usr/local/sbin/web-amr-session-cleanup --scheduled

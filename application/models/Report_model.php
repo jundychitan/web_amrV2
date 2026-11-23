@@ -306,7 +306,7 @@ class Report_model extends CI_Model {
 
 	/*Optional Query for filtering only the Building Code*/
 	if( $buiding_list != 'All' ){
-		$buiding_list_query = "and building = '$buiding_list' ";
+		$buiding_list_query = "and building = ? ";
 	}else{
 		$buiding_list_query = ' ';
 	}
@@ -328,9 +328,9 @@ class Report_model extends CI_Model {
 			from `meter_data`
 				/*USE INDEX(idx_name)*/
 				where  
-				 location = '$meter_location' and 
+				 location = ? and
 				 `meter_id` = meter_name and 
-			`datetime` > '$start_date'
+			`datetime` > ?
 		   LIMIT 0,1 
 			) as `min_wh_total`,
 			(	
@@ -339,9 +339,9 @@ class Report_model extends CI_Model {
 			from `meter_data`
 				/*USE INDEX(idx_name)*/
 				where  
-				 location = '$meter_location' and 
+				 location = ? and
 				 `meter_id` = meter_name and 
-			`datetime` > '$start_date'
+			`datetime` > ?
 		   LIMIT 0,1 
 			) as `date_start`,			
 			(
@@ -350,10 +350,10 @@ class Report_model extends CI_Model {
 			from `meter_data` 
 			 /*USE INDEX(idx_name)*/
 			 where
-			 location = '$meter_location' and 
+			 location = ? and
 			`meter_id` = meter_name and 
-			`datetime` > '$start_date'
-			 and `datetime` < '$end_date'
+			`datetime` > ?
+			 and `datetime` < ?
 		   LIMIT 0,1 
 			) AS `date_end`,
 			(
@@ -362,21 +362,35 @@ class Report_model extends CI_Model {
 			from `meter_data` 
 			 /*USE INDEX(idx_name)*/
 			 where
-			 location = '$meter_location' and 
+			 location = ? and
 			`meter_id` = meter_name 
 			 and `datetime` = date_end
 		   LIMIT 0,1 
 			) AS `max_wh_total`
 			from meter_details 
-			where meter_site_name = '$meter_location'
-			 and meter_role = '$meter_role'
+			where meter_site_name = ?
+			 and meter_role = ?
 			 and rtu_sn_number != 'unassigned'
 			and meter_status = 'Active'
 			 $buiding_list_query
 			 $sap_info_query 
-			 ORDER BY customer_name ASC";
+			 ORDER BY customer_name ASC LIMIT 5001";
 
-    $rr = $this->db->query($query_meter_logs_from);
+    $bindings = array($meter_location, $start_date, $meter_location, $start_date,
+        $meter_location, $start_date, $end_date, $meter_location, $meter_location, $meter_role);
+    if ($buiding_list != 'All') {
+        $bindings[] = $buiding_list;
+    }
+    $debug = $this->db->db_debug;
+    $this->db->db_debug = FALSE;
+    try {
+        $rr = $this->db->query($query_meter_logs_from, $bindings);
+        if ($rr === FALSE) {
+            throw new RuntimeException('Location report storage unavailable.');
+        }
+    } finally {
+        $this->db->db_debug = $debug;
+    }
 	return $rr->result_array();
 
 	}		
