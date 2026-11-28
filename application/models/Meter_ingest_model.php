@@ -5,6 +5,7 @@ class Meter_ingest_model extends CI_Model {
     public function store(array $reading) {
         $data = $reading['data'];
         $this->db->trans_begin();
+        $ok = TRUE;
         if ($reading['historical']) {
             $ok = $this->db->insert('meter_data', $data);
             if ($ok && $data['mac_addr'] !== '') {
@@ -16,14 +17,10 @@ class Meter_ingest_model extends CI_Model {
                 $ok = $this->db->where('meter_site_name', $data['location'])->where('meter_name', $data['meter_id'])
                     ->update('meter_details', array('last_log_update' => $data['datetime']));
             }
-        } else {
-            $query = $this->db->where('meter_id', $data['meter_id'])->get('live_meter_data');
-            $ok = $query !== FALSE;
-            if ($ok && $query->num_rows() > 0) {
-                $ok = $this->db->where('meter_id', $data['meter_id'])->update('live_meter_data', $data);
-            } elseif ($ok) {
-                $ok = $this->db->insert('live_meter_data', $data);
-            }
+        }
+        // Every reading (historical or live) refreshes live_meter_data.
+        if ($ok) {
+            $ok = $this->upsert_live($data);
         }
         if ($ok) {
             $ok = $this->db->where('site_code', $data['location'])
@@ -34,5 +31,30 @@ class Meter_ingest_model extends CI_Model {
             return FALSE;
         }
         return $this->db->trans_commit();
+    }
+
+    /**
+     * One row per meter serial (UNIQUE KEY uq_live_meter_data_meter_id, see
+     * database/live_meter_data_unique_meter_id.sql). An existing row is only
+     * overwritten by a reading of the same age or newer, so back-filled
+     * historical uploads never replace a fresher live value.
+     */
+    private function upsert_live(array $data) {
+        // datetime must be assigned last: the other assignments compare against the stored value.
+        $datetime = $data['datetime'];
+        unset($data['datetime']);
+        $data['datetime'] = $datetime;
+
+        $columns = array();
+        $updates = array();
+        foreach (array_keys($data) as $column) {
+            $quoted = $this->db->protect_identifiers($column);
+            $columns[] = $quoted;
+            $updates[] = $quoted.' = IF(VALUES(`datetime`) >= `datetime`, VALUES('.$quoted.'), '.$quoted.')';
+        }
+        $sql = 'INSERT INTO '.$this->db->protect_identifiers('live_meter_data', TRUE)
+            .' ('.implode(', ', $columns).') VALUES ('.implode(', ', array_fill(0, count($columns), '?')).')'
+            .' ON DUPLICATE KEY UPDATE '.implode(', ', $updates);
+        return $this->db->query($sql, array_values($data)) !== FALSE;
     }
 }

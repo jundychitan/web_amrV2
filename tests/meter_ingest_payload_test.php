@@ -17,4 +17,9 @@ foreach (array(array('datetime', '2026-02-30 16:00:00'), array('meter_id', ''), 
     try { $parser->parse($bad); throw new RuntimeException('Malformed input accepted'); }
     catch (InvalidArgumentException $expected) {}
 }
+// Blank data defaults to 0.
+$blank = $post; $blank['watt'] = ''; $blank['vrms_a'] = ' '; $blank['relay_status'] = ''; $blank['save_to_meter_data'] = '';
+$result = $parser->parse($blank);
+if ($result['historical'] || $result['data']['watt'] !== 0.0 || $result['data']['vrms_a'] !== 0.0
+    || $result['data']['relay_status'] !== 0) throw new RuntimeException('Blank fields did not default to 0');
 echo "PASS: meter gateway payload conversion and validation.\n";
