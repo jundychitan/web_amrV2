@@ -27,6 +27,7 @@ if ($source === false || !is_file($source.'/application/models/Meter_ingest_mode
 define('BASEPATH', $source.'/system/');
 define('APPPATH', $source.'/application/');
 define('ENVIRONMENT', 'testing');
+require BASEPATH.'core/Common.php';
 require BASEPATH.'core/Model.php';
 require BASEPATH.'database/DB.php';
 require APPPATH.'libraries/Meter_reading_payload.php';
@@ -58,9 +59,29 @@ try {
         ensure((int) query_rows($db, 'SELECT COUNT(*) AS n FROM `'.$table.'` WHERE meter_id = ?', array($meter))[0]['n'] === 0,
             'Synthetic test identity collision.');
     }
+    $definitions = array();
     foreach ($tables as $table) {
-        ensure($db->simple_query('CREATE TEMPORARY TABLE `'.$table.'` LIKE `meter_reading`.`'.$table.'`'),
-            'Cannot create isolated shadow.');
+        // Capture permanent definitions before any table is shadowed. MariaDB
+        // rejects CREATE TEMPORARY t LIKE db.t with duplicate alias error 1066.
+        $definition = query_rows($db, 'SHOW CREATE TABLE `meter_reading`.`'.$table.'`')[0]['Create Table'];
+        $definitions[$table] = preg_replace('/\ACREATE TABLE `'.preg_quote($table, '/').'`/',
+            'CREATE TEMPORARY TABLE `'.$table.'`', $definition, 1, $replaced);
+        ensure($replaced === 1, 'Expected exact permanent table definition.');
+    }
+    foreach ($tables as $table) {
+        $cloned = $db->simple_query($definitions[$table]);
+        if (!$cloned) {
+            $error = $db->error();
+            $detail = '';
+            // Only metadata identifiers from a fixed CREATE TEMPORARY statement,
+            // never a reading, credential, or arbitrary database exception text.
+            if (preg_match("/Invalid default value for '([A-Za-z0-9_]+)'/", $error['message'], $match)) {
+                $detail = ' invalid default column '.$match[1];
+            }
+            throw new RuntimeException('Cannot create isolated shadow '.$table
+                .'; MariaDB code '.(int) $error['code'].$detail.'.');
+        }
+        ensure($cloned, 'Isolated shadow created.');
         $created[$table] = true;
         ensure((int) query_rows($db, 'SELECT COUNT(*) AS n FROM `'.$table.'`')[0]['n'] === 0,
             'Shadow must start empty.');
@@ -120,7 +141,8 @@ try {
     echo 'PASS: '.$assertions." isolated MariaDB ingestion assertions; no permanent data changed.\n";
     $status = 0;
 } catch (Throwable $error) {
-    fwrite(STDERR, "STOP: isolated MariaDB ingestion validation failed; no rollout permitted.\n");
+    $label = get_class($error) === 'RuntimeException' ? $error->getMessage() : get_class($error);
+    fwrite(STDERR, "STOP: isolated MariaDB ingestion validation failed: ".$label."; no rollout permitted.\n");
 } finally {
     if ($db !== null && $db->conn_id) {
         $db->simple_query('ROLLBACK');
