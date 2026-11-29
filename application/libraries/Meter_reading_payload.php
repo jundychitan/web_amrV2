@@ -22,6 +22,10 @@ class Meter_reading_payload {
         if (strlen($location) > 30 || strlen($meter) > 30) {
             throw new InvalidArgumentException('Location or meter ID is too long.');
         }
+        // A failed meter read can leave garbage bytes in the serial number.
+        if (!preg_match('/^[\x20-\x7e]+$/', $location) || !preg_match('/^[\x20-\x7e]+$/', $meter)) {
+            throw new InvalidArgumentException('Non-printable location or meter ID.');
+        }
         $datetime = str_replace('%20', ' ', (string) $post['datetime']);
         if (!$this->valid_date($datetime)) {
             throw new InvalidArgumentException('Invalid reading datetime.');
