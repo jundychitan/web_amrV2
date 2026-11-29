@@ -58,4 +58,9 @@
         </div>
     </div>
 </div>
-<script src="<?php echo htmlspecialchars(base_url('assets/meter_upload.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
+<?php
+// Version the script by its content so browsers fetch the new copy after every deploy.
+$upload_script = (defined('FCPATH') ? FCPATH : dirname(APPPATH).'/').'assets/meter_upload.js';
+$upload_version = is_file($upload_script) ? substr(sha1_file($upload_script), 0, 12) : '0';
+?>
+<script src="<?php echo htmlspecialchars(base_url('assets/meter_upload.js').'?v='.$upload_version, ENT_QUOTES, 'UTF-8'); ?>"></script>

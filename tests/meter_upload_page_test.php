@@ -73,6 +73,9 @@ page_check(strpos($html, '&quot;SITE&quot;') !== FALSE && strpos($html, 'value="
     'site code escaped and database ID used');
 page_check(strpos($html, '/amr/index.php/api/meters/import/token') !== FALSE
     && strpos($html, '/amr/assets/meter_upload.js') !== FALSE, 'deployment-aware URLs');
+page_check(preg_match('#/amr/assets/meter_upload\.js\?v=([0-9a-f]{12})"#', $html, $version) === 1
+    && $version[1] === substr(sha1_file(dirname(APPPATH).'/assets/meter_upload.js'), 0, 12),
+    'script URL carries a content version so deploys bypass browser caches');
 page_check(strpos($html, 'id="meter-upload-import" type="button" class="btn btn-success" disabled') !== FALSE,
     'import disabled before preview');
 page_check(preg_match('#Meter Location</th>.*Meter Serial No</th>.*Meter Designation/Tenant</th>.*Config File</th>.*Modbus Address</th>#s', $html) === 1,
