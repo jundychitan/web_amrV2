@@ -89,13 +89,14 @@ class Report_renderer {
             }
         });
     }
-    private function save_workbook($book, $name = NULL) {
+    private function save_workbook($book, $name = NULL, $keep_widths = FALSE) {
         try {
             if (!$this->download) { return; }
             $this->filename = $this->attachment_name($name);
             if ($book->getSheetCount() > 100) { throw new LengthException('Too many worksheets.'); }
             foreach ($book->getAllSheets() as $sheet) {
                 if ($sheet->getHighestRow() > 5100) { throw new LengthException('Too many report rows.'); }
+                if ($keep_widths) { continue; }
                 foreach ($sheet->getColumnDimensions() as $dimension) {
                     $dimension->setAutoSize(FALSE)->setWidth(22);
                 }
@@ -2378,166 +2379,155 @@ fwrite($fp, $data);
 
 	}
 	/*METER LIST PER GATEWAY or AS BUILT PLAN DL*/
+	/*
+	 * Writes the "Asbuilt" sheet in the layout of meter-sld's as_built_meter_list.xlsx
+	 * (read by scada/meter-sld/tools/build.py, which matches the column B labels exactly).
+	 * One block per gateway, separated by a blank row:
+	 *   7 label rows (B = label, C = value from meter_rtu), a header row, then one row per meter.
+	 */
+	const ABP_GATEWAY_LABELS = array(
+		'Gateway serial no' => 'rtu_sn_number',
+		'Gateway mac address' => 'mac_addr',
+		'Gateway Location' => 'rtu_physical_location',
+		'Gateway IP address' => 'phone_no_or_ip_address',
+		'IDF Number' => 'idf_number',
+		'Switch' => 'switch_name',
+		'Port number' => 'idf_port',
+	);
+	const ABP_METER_HEADERS = array('Meter Location', 'Meter Serial No', 'Meter Designation/Tenant', 'Meter Type',
+		'Meter Current Status', 'Config File', 'Modbus Address', 'Meter Multiplier', 'Baudrate');
+	const ABP_COLUMN_WIDTHS = array('A' => 4.86, 'B' => 18.71, 'C' => 20.29, 'D' => 38, 'E' => 14.57,
+		'F' => 17.43, 'G' => 11.29, 'H' => 13.71, 'I' => 15.86, 'J' => 10);
+
+	// Whole numbers without a leading zero (serials, Modbus addresses) are written as numbers, like the
+	// original sheet; everything else is written as text so values such as "0012" or "1-M" are kept as-is.
+	private function abp_set($sheet, $coordinate, $value, $as_text = FALSE)
+	{
+		if ($value === NULL) { return; }
+		if (is_float($value) || is_int($value)) {
+			$sheet->setCellValueExplicit($coordinate, $value, PHPExcel_Cell_DataType::TYPE_NUMERIC);
+			return;
+		}
+		$value = trim((string) $value);
+		if ($value === '') { return; }
+		if (!$as_text && preg_match('/\A(?:0|[1-9][0-9]{0,14})\z/', $value)) {
+			$sheet->setCellValueExplicit($coordinate, (float) $value, PHPExcel_Cell_DataType::TYPE_NUMERIC);
+			return;
+		}
+		$sheet->setCellValueExplicit($coordinate, $value, PHPExcel_Cell_DataType::TYPE_STRING);
+	}
+
+	private function abp_modbus_key($meter)
+	{
+		$address = trim((string) ($meter['modbus'] ?? ''));
+		return preg_match('/\A[0-9]{1,9}\z/', $address) ? (int) $address : PHP_INT_MAX;
+	}
 
 	public function meter_abp_report_download()
 	{
+	if($this->session->userdata('currently_logged_in_as')==''){
+		redirect('Login/invalid');
+		return;
+	}
 
-	if($this->session->userdata('currently_logged_in_as')!=''){
-
-	$this->load->helper('form');
-
-	//METER DETAILS
 	$meter_location = $_GET['meter_name'];
 	$report_name_s  = "As Built Plan";
 
-																	$spreadsheet = new PHPExcel();
+	$spreadsheet = new PHPExcel();
+	$spreadsheet->getProperties()->setCreator($report_name_s)->setLastModifiedBy($report_name_s)
+		->setTitle($report_name_s)->setSubject($report_name_s)->setDescription($report_name_s)
+		->setKeywords($report_name_s)->setCategory($report_name_s);
+	$spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
 
-																	$spreadsheet->getProperties()->setCreator("$report_name_s")
-																								->setLastModifiedBy("$report_name_s")
-																								->setTitle("$report_name_s")
-																								->setSubject("$report_name_s")
-																								->setDescription("$report_name_s")
-																								->setKeywords("$report_name_s")
-																								->setCategory("$report_name_s");
-
-		/*GET LIST OF GATEWAY BY LOCATION*/
-		$location_gateway_list = $this->Report_model->location_gateway_list($meter_location);
-
-		$site_info = $this->Report_model->get_selected_site_by_code($meter_location);
-
-		$site_code = $site_info['site_code'];
-		$site_name = $site_info['site_name'];
-		$device_ip_range = $site_info['device_ip_range'];
-		$ip_netmask = $site_info['ip_netmask'];
-		$ip_gateway = $site_info['ip_gateway'];
-
-		$server = ($_SERVER['SERVER_ADDR'] ?? '');
-
-		$no_excel_sheet = 0;
-		foreach ($location_gateway_list as $gateway_cols):
-
-				$rtu_sn_number = $gateway_cols['rtu_sn_number'];
-				$rtu_physical_location = $gateway_cols['rtu_physical_location'];
-				$phone_no_or_ip_address = $gateway_cols['phone_no_or_ip_address'];
-				$idf_number = $gateway_cols['idf_number'];
-				$idf_port = $gateway_cols['idf_port'];
-				$mac_addr = $gateway_cols['mac_addr'];
-
-					/*START EXCEL HEADER and SHEET TITLE*/
-					$spreadsheet->createSheet();
-
-					$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-						->setCellValue('A1', 'Site Name')
-						->setCellValue('A2', 'Device IP Address Range')
-						->setCellValue('A3', 'Netmask')
-						->setCellValue('A4', 'Gateway')
-						->setCellValue('A5', 'Server');
-
-					$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-						->setCellValue('B1', $site_name)
-						->setCellValue('B2', $device_ip_range)
-						->setCellValue('B3', $ip_netmask)
-						->setCellValue('B4', $ip_gateway)
-						->setCellValue('B5', $server);
-
-					$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-					->setCellValue('D1', 'Gateway Serial No.')
-					->setCellValue('D2', 'Gateway MAC Address')
-					->setCellValue('D3', 'Gateway IP Address')
-					->setCellValue('D4', 'Gateway Location')
-					->setCellValue('D5', 'IDF Number')
-					->setCellValue('D6', 'IDF Port');
-
-					$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-					->setCellValue('E1', $rtu_sn_number)
-					->setCellValue('E2', $mac_addr)
-					->setCellValue('E3', $phone_no_or_ip_address)
-					->setCellValue('E4', $rtu_physical_location)
-					->setCellValue('E5', $idf_number)
-					->setCellValue('E6', $idf_port);
-
-					$id = $gateway_cols['id'];
-
-					$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-					->setCellValue('A8', 'Item')
-					->setCellValue('B8', 'Meter Type')
-					->setCellValue('C8', 'Meter Serial No')
-					->setCellValue('D8', 'Location')
-					->setCellValue('E8', 'Meter Multiplier')
-					->setCellValue('F8', 'Config File')
-					->setCellValue('G8', 'Modbus Address')
-					->setCellValue('H8', 'Tenant')
-					->setCellValue('I8', 'Status');
-
-					/*font bold*/
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getStyle('A1:A5')->getFont()->setBold(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getStyle('D1:D6')->getFont()->setBold(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getStyle('A8:I8')->getFont()->setBold(true);
-
-					/*set autosize*/
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('A')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('B')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('C')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('D')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('E')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('F')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('G')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('H')->setAutoSize(true);
-					$spreadsheet->getActiveSheet($no_excel_sheet)->getColumnDimension('I')->setAutoSize(true);
-
-					$gateway_meter_list = $this->Report_model->gateway_meter_list($id);
-
-											$n = 1;
-											$no_excel_data = 9;
-											foreach ($gateway_meter_list as $meter_cols):
-
-													$meter_name_addressable = $meter_cols['meter_name_addressable'];
-
-													if($meter_name_addressable == '1'){
-													$meter_default_name = '';
-													}
-													else{
-													$meter_default_name = $meter_cols['meter_default_name'];
-													}
-													$meter_name = $meter_cols['meter_name'];
-													$physical_location = $meter_cols['physical_location'];
-													$meter_config_file = $meter_cols['meter_config_file'];
-													$customer_name = $meter_cols['customer_name'];
-													$meter_multiplier = $meter_cols['meter_multiplier'];
-													$meter_model = $meter_cols['meter_model'];
-													$meter_type = $meter_cols['meter_type'];
-													$meter_status = $meter_cols['meter_status'];
-
-																	$spreadsheet->setActiveSheetIndex($no_excel_sheet)
-																	->setCellValue("A$no_excel_data", $n)
-																	->setCellValue("B$no_excel_data", $meter_type)
-																	->setCellValue("C$no_excel_data", $meter_name)
-																	->setCellValue("D$no_excel_data", $physical_location)
-																	->setCellValue("E$no_excel_data", $meter_multiplier)
-																	->setCellValue("F$no_excel_data", $meter_config_file)
-																	->setCellValue("G$no_excel_data", $meter_default_name)
-																	->setCellValue("H$no_excel_data", $customer_name)
-																	->setCellValue("I$no_excel_data", $meter_status);
-
-											$no_excel_data++;
-											$n++;
-											endforeach;
-
-											$sheet_title = preg_replace("/[^A-Za-z0-9\-]/", "", $rtu_sn_number);
-											$spreadsheet->getActiveSheet($no_excel_sheet)->setTitle($this->sheet_title($sheet_title, $no_excel_sheet));
-
-		$no_excel_sheet++;
-		endforeach;
-
-																	// Redirect output to a client’s web browser (Xlsx)
-	$this->save_workbook($spreadsheet, $report_name_s.'.xlsx');
-
-
-	}
-	else{
-	redirect('Login/invalid');
+	$sheet = $spreadsheet->getActiveSheet();
+	$sheet->setTitle('Asbuilt');
+	foreach (self::ABP_COLUMN_WIDTHS as $column => $width) {
+		$sheet->getColumnDimension($column)->setAutoSize(FALSE)->setWidth($width);
 	}
 
+	$thin = array('borders' => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN)));
+	$label_style = $thin + array(
+		'font' => array('name' => 'Arial Narrow', 'size' => 11),
+		'fill' => array('type' => PHPExcel_Style_Fill::FILL_SOLID, 'color' => array('rgb' => 'FFFFFF')),
+		'alignment' => array('horizontal' => PHPExcel_Style_Alignment::HORIZONTAL_CENTER,
+			'vertical' => PHPExcel_Style_Alignment::VERTICAL_CENTER),
+	);
+	$value_style = $label_style;
+	$value_style['font']['size'] = 10;
+	$meter_style = $thin + array(
+		'font' => array('name' => 'Calibri', 'size' => 11),
+		'alignment' => array('horizontal' => PHPExcel_Style_Alignment::HORIZONTAL_CENTER),
+	);
+
+	/*GET LIST OF GATEWAY BY LOCATION*/
+	$location_gateway_list = $this->Report_model->location_gateway_list($meter_location);
+	usort($location_gateway_list, function ($a, $b) { return (int) $a['id'] <=> (int) $b['id']; });
+
+	$row = 1;
+	foreach ($location_gateway_list as $gateway_index => $gateway_cols):
+		if ($gateway_index > 0) { $row++; } // blank row between gateways
+
+		/*GATEWAY DETAILS FROM meter_rtu*/
+		foreach (self::ABP_GATEWAY_LABELS as $label => $field) {
+			$this->abp_set($sheet, "B$row", $label, TRUE);
+			$this->abp_set($sheet, "C$row", $gateway_cols[$field] ?? NULL,
+				!in_array($field, array('rtu_sn_number'), TRUE));
+			$sheet->getStyle("B$row")->applyFromArray($label_style)->getNumberFormat()->setFormatCode('@');
+			$sheet->getStyle("C$row")->applyFromArray($value_style);
+			$sheet->getRowDimension($row)->setRowHeight(16.5);
+			$row++;
+		}
+
+		/*METER TABLE HEADER*/
+		$column = 'B';
+		foreach (self::ABP_METER_HEADERS as $header) {
+			$this->abp_set($sheet, $column.$row, $header, TRUE);
+			$column++;
+		}
+		$sheet->getStyle("B$row:J$row")->applyFromArray($label_style);
+		$sheet->getRowDimension($row)->setRowHeight(16.5);
+		$row++;
+
+		/*METERS ON THIS GATEWAY, IN MODBUS ORDER*/
+		$meters = array();
+		foreach ($this->Report_model->gateway_meter_list($gateway_cols['id']) as $position => $meter_cols) {
+			$meters[] = array(
+				'position' => $position,
+				'location' => $meter_cols['physical_location'],
+				'serial' => $meter_cols['meter_name'],
+				'tenant' => $meter_cols['customer_name'],
+				'type' => $meter_cols['meter_type'],
+				'config' => $meter_cols['meter_config_file'],
+				'modbus' => $meter_cols['meter_default_name'],
+				'multiplier' => $meter_cols['meter_multiplier'],
+			);
+		}
+		usort($meters, function ($a, $b) {
+			return array($this->abp_modbus_key($a), $a['position']) <=> array($this->abp_modbus_key($b), $b['position']);
+		});
+
+		$first = $row;
+		foreach ($meters as $item => $meter) {
+			$this->abp_set($sheet, "A$row", $item + 1);
+			$this->abp_set($sheet, "B$row", $meter['location'], TRUE);
+			$this->abp_set($sheet, "C$row", $meter['serial']);
+			$this->abp_set($sheet, "D$row", $meter['tenant'], TRUE);
+			$this->abp_set($sheet, "E$row", $meter['type'], TRUE);
+			// F (Meter Current Status) is left blank on purpose.
+			$this->abp_set($sheet, "G$row", $meter['config'], TRUE);
+			$this->abp_set($sheet, "H$row", $meter['modbus']);
+			$this->abp_set($sheet, "I$row", is_numeric($meter['multiplier']) ? $meter['multiplier'] + 0 : $meter['multiplier']);
+			// J (Baudrate) is left blank: it is not stored in the database.
+			$row++;
+		}
+		if ($row > $first) {
+			$sheet->getStyle('A'.$first.':J'.($row - 1))->applyFromArray($meter_style);
+		}
+	endforeach;
+
+	$sheet->setSelectedCell('A1');
+	$spreadsheet->setActiveSheetIndex(0);
+	$this->save_workbook($spreadsheet, 'as_built_meter_list.xlsx', TRUE);
 	}
 	/*METER LIST SAP VERION*/
 

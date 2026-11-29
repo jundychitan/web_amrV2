@@ -17,7 +17,7 @@ class Report_exports {
         'sap_legacy' => array('meter_location_sap_report_post', 'meter_location_sap_report_post', 'GET', 'SAP-legacy.txt'),
         'sap' => array('meter_location_sap_report_post_new', 'meter_location_sap_report_post_new', 'GET', 'SAP-report.csv'),
         'master' => array('meter_location_sap_list_report_post', 'meter_location_sap_list_report_post', 'GET', 'Meter-master.xlsx'),
-        'abp' => array('meter_abp_report_post', 'meter_abp_report_download', 'GET', 'As-built-plan.xlsx'),
+        'abp' => array('meter_abp_report_post', 'meter_abp_report_download', 'GET', 'as_built_meter_list.xlsx'),
         'meters' => array('meter_list_per_location_report_post', 'meter_list_per_location_report_download', 'GET', 'Meter-list.xlsx'),
         'offline_meters' => array('view_offline_meters', 'download_offline_meters', 'POST', 'Offline-meters.xlsx'),
         'offline_gateways' => array('view_offline_gateway', 'download_offline_gateway', 'POST', 'Offline-gateways.xlsx')
