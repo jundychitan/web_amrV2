@@ -27,6 +27,13 @@
                     <input id="meter-upload-file" name="file" type="file" class="form-control"
                         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
                 </div>
+                <div id="meter-upload-overwrite-box" class="alert alert-warning" hidden>
+                    <p id="meter-upload-overwrite-text"></p>
+                    <div class="checkbox">
+                        <label><input id="meter-upload-overwrite" type="checkbox">
+                            Overwrite the existing meters with the workbook values</label>
+                    </div>
+                </div>
                 <button id="meter-upload-preview" type="submit" class="btn btn-primary" disabled>Validate / Preview</button>
                 <button id="meter-upload-import" type="button" class="btn btn-success" disabled>Import Meters</button>
                 <a id="meter-upload-view" class="btn btn-default" hidden>View Site Meters</a>
@@ -39,8 +46,9 @@
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped">
                         <thead>
-                            <tr><th scope="col">Sheet / Row</th><th scope="col">Meter Serial</th>
-                                <th scope="col">Gateway Serial</th><th scope="col">Gateway ID</th>
+                            <tr><th scope="col">Sheet / Row</th><th scope="col">Meter Location</th>
+                                <th scope="col">Meter Serial No</th><th scope="col">Meter Designation/Tenant</th>
+                                <th scope="col">Config File</th><th scope="col">Modbus Address</th>
                                 <th scope="col">Status</th><th scope="col">Warnings / Errors</th></tr>
                         </thead>
                         <tbody id="meter-upload-rows"></tbody>

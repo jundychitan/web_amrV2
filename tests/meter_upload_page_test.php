@@ -75,6 +75,11 @@ page_check(strpos($html, '/amr/index.php/api/meters/import/token') !== FALSE
     && strpos($html, '/amr/assets/meter_upload.js') !== FALSE, 'deployment-aware URLs');
 page_check(strpos($html, 'id="meter-upload-import" type="button" class="btn btn-success" disabled') !== FALSE,
     'import disabled before preview');
+page_check(preg_match('#Meter Location</th>.*Meter Serial No</th>.*Meter Designation/Tenant</th>.*Config File</th>.*Modbus Address</th>#s', $html) === 1,
+    'preview columns follow the workbook order');
+page_check(strpos($html, 'id="meter-upload-overwrite-box" class="alert alert-warning" hidden') !== FALSE
+    && strpos($html, 'id="meter-upload-overwrite" type="checkbox">') !== FALSE,
+    'overwrite choice hidden and unticked until a preview finds existing meters');
 $sites = array();
 ob_start();
 require APPPATH.'views/admin/meter_upload.php';

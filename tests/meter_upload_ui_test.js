@@ -28,6 +28,7 @@ class Element {
 
 function setup(hasSites = true, mode = 'meter') {
     const ids = ['form', 'site', 'file', 'preview', 'import', 'view', 'message', 'results', 'summary', 'rows'];
+    if (mode === 'meter') { ids.push('overwrite-box', 'overwrite', 'overwrite-text'); }
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements.site.options = hasSites ? [{ text: 'Choose' }, { text: 'Test Site' }] : [{ text: 'Choose' }];
     elements.site.selectedIndex = 1;
@@ -78,7 +79,8 @@ function report(overrides = {}) {
     return Object.assign({
         dry_run: true, total: 1, would_insert: 1, inserted: 0, skipped: 0, invalid: 0, unmatched_gateways: 0,
         rows: [{ sheet: 'Asbuilt', row: 9, meter_name: malicious, gateway_serial: 'GW',
-            rtu_sn_number_id: 42, status: 'ready', warnings: [malicious], errors: [] }]
+            physical_location: 'Floor 1', customer_name: 'Tenant A', meter_config_file: 'elite.cfg',
+            modbus_address: '2', rtu_sn_number_id: 42, status: 'ready', warnings: [malicious], errors: [] }]
     }, overrides);
 }
 async function flush() {
@@ -105,7 +107,13 @@ async function main() {
     assert.equal(el.import.disabled, false);
     assert.equal(el.results.hidden, false);
     assert.equal(el.message.hidden, false, 'preview feedback remains visible');
-    assert.equal(el.rows.children[0].children[0].children[1].textContent, malicious, 'results stay literal text');
+    const firstCells = el.rows.children[0].children[0].children;
+    assert.equal(firstCells.length, 8, 'Sheet/Row + five workbook columns + status + notes');
+    assert.equal(firstCells[2].textContent, malicious, 'results stay literal text');
+    assert.equal(firstCells[1].textContent, 'Floor 1', 'Meter Location is the first workbook column');
+    assert.deepEqual([3, 4, 5].map(i => firstCells[i].textContent), ['Tenant A', 'elite.cfg', '2'],
+        'Tenant, Config File and Modbus Address follow the serial');
+    assert.equal(el['overwrite-box'].hidden, true, 'no overwrite question without existing meters');
     app.cancel(true);
     el.import.dispatch('click');
     await flush();
@@ -163,6 +171,64 @@ async function main() {
     assert.match(el.message.textContent, /may have completed/);
     assert.equal(el.import.disabled, true, 'network failure requires new preview');
     assert.equal(el.preview.disabled, false);
+    // Existing serials: compare with saved values and require an explicit overwrite choice.
+    const existingRow = {
+        sheet: 'Asbuilt', row: 10, physical_location: 'BLDG-1:M1', meter_name: '615999',
+        customer_name: 'B1-LP-GF (lighting)', meter_config_file: 'elite440.cfg', modbus_address: '3',
+        status: 'exists', warnings: [], errors: [], differences: ['customer_name'],
+        existing: { physical_location: 'BLDG-1:M1', meter_name: '615999', customer_name: malicious,
+            meter_config_file: 'elite440.cfg', modbus_address: '3' }
+    };
+    const owApp = setup();
+    const ow = owApp.elements;
+    await preview(owApp, report({ would_insert: 0, existing: 1, rows: [existingRow] }));
+    assert.equal(ow['overwrite-box'].hidden, false, 'overwrite question shown');
+    assert.match(ow['overwrite-text'].textContent, /1 meter serial\(s\).*already exist in Test Site/);
+    assert.equal(ow.import.disabled, true, 'existing-only workbook needs an explicit overwrite choice');
+    const fileRow = ow.rows.children[0].children[0];
+    const savedRow = ow.rows.children[0].children[1];
+    assert.equal(savedRow.children[0].textContent, '↳ Currently saved');
+    assert.equal(savedRow.children[3].textContent, malicious, 'saved values stay literal text');
+    assert.equal(fileRow.children[3].className, 'danger', 'changed workbook cell highlighted');
+    assert.equal(savedRow.children[3].className, 'danger', 'changed saved cell highlighted');
+    assert.equal(fileRow.children[1].className, undefined, 'unchanged cells not highlighted');
+    assert.match(fileRow.children[7].textContent, /Differs from saved: Meter Designation\/Tenant/);
+    assert.equal(fileRow.children[6].textContent, 'Already exists');
+    ow.overwrite.checked = true;
+    ow.overwrite.dispatch('change');
+    assert.equal(ow.import.disabled, false, 'ticking overwrite enables import');
+    owApp.cancel(true);
+    ow.import.dispatch('click');
+    await flush();
+    assert.match(owApp.confirms[0], /OVERWRITE 1 existing meter/);
+    assert.equal(owApp.calls.length, 2, 'declining the overwrite confirmation writes nothing');
+    owApp.cancel(false);
+    owApp.response({ csrf_token: 'fixture-token' });
+    owApp.response(report({ dry_run: false, would_insert: 0, existing: 1, updated: 1,
+        rows: [Object.assign({}, existingRow, { status: 'updated' })] }));
+    ow.import.dispatch('click');
+    await flush();
+    assert.equal(owApp.calls[3].options.body.fields.overwrite, '1', 'overwrite sent only after confirmation');
+    assert.equal(owApp.calls[3].options.body.fields.dry_run, '0');
+    assert.match(ow.message.textContent, /0 meter\(s\) inserted; 1 overwritten; 0 existing kept/);
+    assert.equal(ow['overwrite-box'].hidden, true, 'overwrite choice cleared after import');
+    assert.equal(ow.overwrite.checked, false);
+    // New + existing without ticking overwrite: existing ones are kept.
+    await preview(owApp, report({ would_insert: 1, existing: 1, rows: [report().rows[0], existingRow] }));
+    assert.equal(owApp.calls[5].options.body.fields.overwrite, '0', 'previews never overwrite');
+    assert.equal(ow.import.disabled, false);
+    owApp.response({ csrf_token: 'fixture-token' });
+    owApp.response(report({ dry_run: false, inserted: 1, existing: 1 }));
+    ow.import.dispatch('click');
+    await flush();
+    assert.match(owApp.confirms[owApp.confirms.length - 1], /1 existing meter\(s\) will be kept unchanged/);
+    assert.equal(owApp.calls[7].options.body.fields.overwrite, '0');
+    await preview(owApp, report({ would_insert: 0, existing: 1, rows: [existingRow] }));
+    ow.overwrite.checked = true;
+    ow.overwrite.dispatch('change');
+    ow.site.dispatch('change');
+    assert.equal(ow.overwrite.checked, false, 'changing site clears the overwrite choice');
+    assert.equal(ow['overwrite-box'].hidden, true);
     const empty = setup(false);
     assert.equal(empty.elements.preview.disabled, true);
     assert.equal(empty.elements.site.disabled, true);

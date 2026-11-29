@@ -59,10 +59,16 @@ class Meter_import extends CI_Controller {
         }
         $site_id = $this->input->post('site_id', FALSE);
         $dry_run = $this->input->post('dry_run', FALSE);
+        $overwrite = $this->input->post('overwrite', FALSE);
         if (!is_string($site_id) || !preg_match('/^[1-9][0-9]{0,9}$/D', $site_id)
             || (float) $site_id > 2147483647
-            || !in_array($dry_run, array(NULL, '0', '1'), TRUE)) {
-            $this->respond(400, array('error' => 'Provide a positive site_id and optional dry_run=0 or 1.'));
+            || !in_array($dry_run, array(NULL, '0', '1'), TRUE)
+            || !in_array($overwrite, array(NULL, '0', '1'), TRUE)) {
+            $this->respond(400, array('error' => 'Provide a positive site_id and optional dry_run/overwrite=0 or 1.'));
+            return;
+        }
+        if ($overwrite === '1' && $this->entity !== 'meters') {
+            $this->respond(400, array('error' => 'Overwriting existing '.$this->entity.' is not supported.'));
             return;
         }
         $file = $_FILES['file'] ?? NULL;
@@ -84,10 +90,14 @@ class Meter_import extends CI_Controller {
         }
         $this->load->model($this->enrollment_model);
         try {
-            $report = $this->{$this->enrollment_model}->import($records, (int) $site_id, array(
+            $actor = array(
                 'user_id' => $this->session->userdata('user_id'),
                 'user_name' => $this->session->userdata('user_name')
-            ), $dry_run === '1');
+            );
+            $report = $this->entity === 'meters'
+                ? $this->{$this->enrollment_model}->import($records, (int) $site_id, $actor,
+                    $dry_run === '1', $overwrite === '1')
+                : $this->{$this->enrollment_model}->import($records, (int) $site_id, $actor, $dry_run === '1');
             $this->respond($report['invalid'] ? 422 : 200, $report);
         } catch (InvalidArgumentException $error) {
             $this->respond(400, array('error' => $error->getMessage()));

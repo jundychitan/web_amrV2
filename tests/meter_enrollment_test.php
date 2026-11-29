@@ -114,7 +114,19 @@ class Import_db {
     }
     public function insert($table, $data) {
         if ($this->fail && count($this->tables[$table]) === 1) { return FALSE; }
-        $this->tables[$table][] = $data;
+        check_import(!isset($data['id']), 'insert never chooses the primary key');
+        $this->tables[$table][] = $data + array('id' => 1000 + count($this->tables[$table]));
+        return TRUE;
+    }
+    public $fail_update = FALSE;
+    public function update($table, $data, $where) {
+        check_import(array_keys($where) === array('id'), 'updates target one meter by primary key');
+        if ($this->fail_update) { return FALSE; }
+        foreach ($this->tables[$table] as $index => $row) {
+            if ((int) $row['id'] === (int) $where['id']) {
+                $this->tables[$table][$index] = array_merge($row, $data);
+            }
+        }
         return TRUE;
     }
 }
@@ -150,8 +162,60 @@ foreach ($definitions as $definition) {
     }
 }
 check_import(!array_diff(array_keys($inserted[0]), $columns), 'all insert columns exist in schema');
+check_import($report['rows'][0]['physical_location'] === 'Floor 1' && $report['rows'][0]['customer_name'] === 'Tenant A'
+    && $report['rows'][0]['meter_config_file'] === 'elite.cfg' && $report['rows'][0]['modbus_address'] === ''
+    && $report['rows'][1]['modbus_address'] === '2', 'preview carries the five workbook columns as typed');
 $report = $model->import($rows, 1, $actor, FALSE);
-check_import($report['skipped'] === 3 && count($model->db->tables['meter_details']) === 3, 'retry skips existing');
+check_import($report['existing'] === 3 && $report['skipped'] === 0 && $report['updated'] === 0
+    && count($model->db->tables['meter_details']) === 3, 'retry reports existing meters and keeps them');
+check_import($report['rows'][0]['status'] === 'exists' && $report['rows'][0]['differences'] === array()
+    && $report['rows'][0]['existing']['modbus_address'] === '' && $report['rows'][1]['existing']['modbus_address'] === '2',
+    'identical existing meters show no differences (blank address stays blank)');
+
+// Overwrite: preview first (nothing written), then an explicit overwrite import.
+$changed = $rows;
+$changed[0]['customer_name'] = 'Tenant A (renamed)';
+$changed[0]['physical_location'] = 'Floor 1A';
+$changed[1]['meter_multiplier'] = '40';
+$before = $model->db->tables['meter_details'];
+$report = $model->import($changed, 1, $actor, TRUE, TRUE);
+check_import($report['existing'] === 3 && $model->db->tables['meter_details'] === $before,
+    'overwrite preview writes nothing');
+check_import($report['rows'][0]['differences'] === array('physical_location', 'customer_name')
+    && $report['rows'][0]['existing']['customer_name'] === 'Tenant A'
+    && $report['rows'][0]['customer_name'] === 'Tenant A (renamed)', 'differences name changed columns');
+$report = $model->import($changed, 1, $actor, FALSE, FALSE);
+check_import($report['updated'] === 0 && $model->db->tables['meter_details'] === $before,
+    'import without overwrite keeps existing meters');
+$model->db->tables['meter_details'][2]['rtu_sn_number_id'] = 42;
+$model->db->tables['meter_details'][2]['rtu_sn_number'] = '000987';
+$report = $model->import($changed, 1, $actor, FALSE, TRUE);
+$after = $model->db->tables['meter_details'];
+check_import($report['updated'] === 3 && $report['inserted'] === 0 && count($after) === 3, 'overwrite updates in place');
+check_import($after[0]['customer_name'] === 'Tenant A (renamed)' && $after[0]['physical_location'] === 'Floor 1A'
+    && $after[1]['meter_multiplier'] === 40.0 && $after[0]['modified_by'] === 'test-admin',
+    'overwrite applies workbook values');
+check_import($after[0]['id'] === $before[0]['id'] && $after[0]['date_created'] === $before[0]['date_created']
+    && $after[0]['added_by'] === 5 && $after[0]['meter_site_id'] === 1
+    && $after[0]['last_log_update'] === '1970-01-01 00:00:00', 'identity, site, creation and reading fields untouched');
+check_import($after[2]['rtu_sn_number_id'] === 42 && $after[2]['rtu_sn_number'] === '000987'
+    && in_array('Gateway not matched; the saved gateway link is kept.', $report['rows'][2]['warnings'], TRUE),
+    'unmatched workbook gateway never clears a saved gateway link');
+check_import($after[0]['rtu_sn_number_id'] === 42, 'matched gateway applied');
+$model->db->tables['meter_details'][] = array_merge($after[0], array('id' => 2000));
+$report = $model->import($changed, 1, $actor, FALSE, TRUE);
+check_import($report['rows'][0]['status'] === 'skipped' && $report['updated'] === 2,
+    'serial matching several saved meters is never overwritten');
+$model->db = new Import_db();
+$model->import($rows, 1, $actor, FALSE);
+$model->db->fail_update = TRUE;
+$before = $model->db->tables['meter_details'];
+try {
+    $model->import(array_merge($changed, array(array_merge($rows[0], array('meter_name' => 'NEW1')))), 1, $actor, FALSE, TRUE);
+    throw new LogicException('Update failure was ignored.');
+} catch (RuntimeException $e) {
+    check_import($model->db->tables['meter_details'] === $before, 'failed overwrite rolls back inserts too');
+}
 $model->db = new Import_db();
 $report = $model->import(array($rows[0], $rows[0]), 1, $actor, FALSE);
 check_import($report['inserted'] === 1 && $report['skipped'] === 1, 'workbook duplicates skipped');

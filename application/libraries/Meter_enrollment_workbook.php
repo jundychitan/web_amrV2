@@ -214,6 +214,8 @@ class Meter_enrollment_workbook {
             if (!$nonempty) {
                 continue;
             }
+            // Keep the workbook's Modbus Address as typed, for the upload preview.
+            $record['modbus_address'] = $record['meter_default_name'];
             $record['meter_name_addressable'] = $record['meter_default_name'] === '' ? 1 : 0;
             if ($record['meter_default_name'] === '') {
                 $record['meter_default_name'] = $record['meter_name'];

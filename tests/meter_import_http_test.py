@@ -72,6 +72,12 @@ class TestDb {
             ') VALUES ('.implode(',', array_fill(0, count($data), '?')).')');
         return $statement->execute(array_values($data));
     }
+    public function update($table, $data, $criteria) {
+        $set = implode(',', array_map(function ($key) { return $key.' = ?'; }, array_keys($data)));
+        $where = implode(' AND ', array_map(function ($key) { return $key.' = ?'; }, array_keys($criteria)));
+        $statement = $this->pdo->prepare('UPDATE '.$table.' SET '.$set.' WHERE '.$where);
+        return $statement->execute(array_merge(array_values($data), array_values($criteria)));
+    }
 }
 class TestLoader {
     private $controller;
@@ -106,7 +112,7 @@ else { $controller->index(); }
 """
 
 
-def workbook(serial="000123", multiplier="", extra=""):
+def workbook(serial="000123", multiplier="", extra="", tenant="Tenant"):
     sheet = f"""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Gateway serial no</t></is></c>
 <c r="B1" t="inlineStr"><is><t>GW-01</t></is></c></row><row r="2">"""
@@ -115,7 +121,7 @@ def workbook(serial="000123", multiplier="", extra=""):
     for col, value in zip("ABCDEFG", headers):
         sheet += f'<c r="{col}2" t="inlineStr"><is><t>{value}</t></is></c>'
     sheet += '</row><row r="3">'
-    for col, value in zip("ABCDEFG", ["Floor", serial, "Tenant", "3P", "elite.cfg", "", multiplier]):
+    for col, value in zip("ABCDEFG", ["Floor", serial, tenant, "3P", "elite.cfg", "", multiplier]):
         sheet += f'<c r="{col}3" t="inlineStr"><is><t>{value}</t></is></c>'
     return sheet + f"</row></sheetData>{extra}</worksheet>"
 
@@ -237,11 +243,14 @@ def main():
                 fixture = temp / "meters.xlsx"
                 write_book(fixture, workbook())
 
-                def upload(dry="1", csrf=token, route="/api/meters/import"):
+                def upload(dry="1", csrf=token, route="/api/meters/import", overwrite=None):
                     boundary = "amr-test-boundary"
-                    data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"site_id\"\r\n\r\n1\r\n"
-                            f"--{boundary}\r\nContent-Disposition: form-data; name=\"dry_run\"\r\n\r\n{dry}\r\n"
-                            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"meters.xlsx\"\r\n"
+                    fields = {"site_id": "1", "dry_run": dry}
+                    if overwrite is not None:
+                        fields["overwrite"] = overwrite
+                    data = "".join(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                                   for name, value in fields.items())
+                    data = (data + f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"meters.xlsx\"\r\n"
                             "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n").encode()
                     data += fixture.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
                     status, body = request(route, data, {
@@ -260,7 +269,22 @@ def main():
 meter_name_addressable,meter_multiplier,meter_model_id FROM meter_details""").fetchone() == (
                         "000123", 42, "000123", 1, 1.0, 8)
                 status, report = upload("0")
-                assert status == 200 and report["skipped"] == 1 and report["inserted"] == 0
+                assert status == 200 and report["existing"] == 1 and report["inserted"] == 0 \
+                    and report["updated"] == 0 and report["rows"][0]["status"] == "exists", report
+                assert report["rows"][0]["existing"]["customer_name"] == "Tenant", report
+                write_book(fixture, workbook(tenant="Tenant Renamed"))
+                status, report = upload("1", overwrite="1")
+                assert status == 200 and report["rows"][0]["differences"] == ["customer_name"], report
+                with closing(sqlite3.connect(temp / "test.sqlite")) as db:
+                    assert db.execute("SELECT customer_name FROM meter_details").fetchone() == ("Tenant",)
+                status, report = upload("0", overwrite="0")
+                assert status == 200 and report["updated"] == 0, report
+                status, report = upload("0", overwrite="1")
+                assert status == 200 and report["updated"] == 1 and report["rows"][0]["status"] == "updated", report
+                with closing(sqlite3.connect(temp / "test.sqlite")) as db:
+                    assert db.execute("SELECT COUNT(*), MAX(customer_name), MAX(rtu_sn_number_id) FROM meter_details"
+                                      ).fetchone() == (1, "Tenant Renamed", 42)
+                assert upload("1", overwrite="yes")[0] == 400
                 write_book(fixture, workbook("invalid", "not-numeric"))
                 status, report = upload("0")
                 assert status == 422 and report["invalid"] == 1 and report["inserted"] == 0
@@ -277,6 +301,7 @@ meter_name_addressable,meter_multiplier,meter_model_id FROM meter_details""").fe
                 assert status == 200 and gateway_token != token
                 write_book(fixture, gateway_workbook())
                 assert upload(csrf=token, route="/api/gateways/import")[0] == 403
+                assert upload(csrf=gateway_token, route="/api/gateways/import", overwrite="1")[0] == 400
                 status, report = upload(csrf=gateway_token, route="/api/gateways/import")
                 assert status == 200 and report["would_insert"] == 1 and report["inserted"] == 0, (status, report)
                 status, report = upload("0", csrf=gateway_token, route="/api/gateways/import")
