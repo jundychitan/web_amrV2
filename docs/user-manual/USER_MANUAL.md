@@ -1,6 +1,6 @@
 # AMR Web Portal — User Manual
 
-This manual covers every screen of the AMR (Automatic Meter Reading) web portal and what each button, link and field on it does.
+This manual covers every screen of the AMR (Automatic Meter Reading) web portal and what each button, link and field on it does. [Section 7](#7-load-profile-portal) covers the separate **Load Profile portal** (web_lpV2), which shows the interval (load-profile) data that the gateways upload.
 
 > **About the screenshots.** The screenshots come from a test copy of the portal with made-up demo data: the sites *Northgate Mall*, *Riverside Plaza* and *Harbor Tower Offices*, gateways `GW-0001`…`GW-0004` and meters `NGM-M001`… Your live system shows your own sites, gateways and meters.
 > Orange numbered circles (①, ②, …) on a screenshot match the numbered rows in the table under it.
@@ -37,6 +37,14 @@ This manual covers every screen of the AMR (Automatic Meter Reading) web portal 
    - [4.2 Logout](#42-logout)
 5. [Status indicators and messages](#5-status-indicators-and-messages)
 6. [Troubleshooting / FAQ](#6-troubleshooting--faq)
+7. [Load Profile portal](#7-load-profile-portal)
+   - [7.1 Logging in and navigation](#71-logging-in-and-navigation)
+   - [7.2 Load Profile Status](#72-load-profile-status)
+   - [7.3 Load Profile (file list and viewer)](#73-load-profile-file-list-and-viewer)
+   - [7.4 Load Profile Logs report](#74-load-profile-logs-report)
+   - [7.5 Using the report on a phone](#75-using-the-report-on-a-phone)
+   - [7.6 Logout](#76-logout)
+   - [7.7 Load Profile troubleshooting](#77-load-profile-troubleshooting)
 
 ---
 
@@ -762,3 +770,175 @@ Make sure you picked a site, a meter (where needed) and a valid date range of no
 
 **The upload preview says "Unable to read the XLSX workbook."**
 Save the file from Excel as a normal **Excel Workbook (*.xlsx)**, not .xls or .csv, and check that the sheet and column names match sections [2.5](#25-gateway-upload) and [2.7](#27-meter-upload).
+
+---
+
+## 7. Load Profile portal
+
+The **Load Profile portal** (web_lpV2) is a separate web application that runs alongside the AMR portal. Meters that record a load profile store their readings at fixed intervals (for example every 15 minutes), and the gateways upload these readings to the server as files. The portal lets you:
+
+* see which meters are still sending load-profile data (**Load Profile Status**),
+* browse, preview and download the raw files each meter uploaded (**Load Profile**), and
+* build a report of the stored interval readings for one meter and date range, and download it as CSV (**Load Profile Logs**).
+
+The Load Profile portal is **read-only**. Sites, meters, gateways and users are set up in the AMR portal ([section 2](#2-maintenance-menu)), and the Load Profile portal reads the same data. Only meters marked for load profile in their meter details appear in it.
+
+> **About the screenshots.** The screenshots in this section come from a test copy of the Load Profile portal that uses the same made-up demo sites and meters as the rest of this manual.
+
+### 7.1 Logging in and navigation
+
+Open the Load Profile portal's address in a browser (normally a separate path such as `https://<your-server>/lp/`). Log in with the **same username and password you use for the AMR portal**.
+
+![Load Profile login page](images/lp-01-login.png)
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **Username** | Your AMR portal username. |
+| 2 | **Password** | Your AMR portal password. |
+| 3 | **Login** | Logs in and opens **Load Profile Status**. |
+
+As in the AMR portal, an account can only be logged in to the Load Profile portal from one browser at a time (see [1.1](#11-logging-in)).
+
+**Who sees what.** Admin users, and users whose access is set to *All*, see every site. Other users see only the sites assigned to them with **Add Access** in AMR [User Management](#28-user-management), as long as that access has not expired.
+
+![Load Profile navigation bar](images/lp-02-landing.png)
+
+| # | Menu | What it does |
+|---|------|--------------|
+| 1 | **Load Profile** | Opens [7.3](#73-load-profile-file-list-and-viewer), the list of files each meter uploaded. |
+| 2 | **Report ▾** | Opens the report menu (below). |
+| 3 | **Hi *username*! ⚙** | Opens the account menu, which contains **Logout**. The Load Profile portal has no Account Settings page. Change your password in the AMR portal ([4.1](#41-account-settings)). |
+
+![Report menu](images/lp-03-menu-report.png)
+
+| Menu item | Goes to |
+|-----------|---------|
+| Load Profile Logs | [7.4](#74-load-profile-logs-report): interval readings for one meter, with CSV download |
+| Load Profile Status | [7.2](#72-load-profile-status): the last load-profile reading of every meter at a site |
+
+![Account menu](images/lp-04-menu-user.png)
+
+### 7.2 Load Profile Status
+
+**Menu:** Report → Load Profile Status. This page also opens right after you log in.
+
+Use this page to spot meters that have stopped sending load-profile data.
+
+![Load Profile Status](images/lp-10-status.png)
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **Select Site** | Choose a site (shown as *code \| name*). The table loads as soon as you choose. |
+
+**Columns**
+
+| Column | Meaning |
+|--------|---------|
+| Meter ID | Meter serial number |
+| Client | Tenant or customer the meter serves |
+| Location | Site code |
+| Date | Date and time of the **latest** load-profile reading stored for the meter. **NO DATA FOUND** means the server has no load-profile reading from that meter. |
+
+The table is sorted by **Date, oldest first**, so meters with no data or the oldest last reading are at the top. Any meter whose date is well behind today is not uploading. Check its gateway in AMR [Gateway Management](#22-gateway-management).
+
+### 7.3 Load Profile (file list and viewer)
+
+**Menu:** Load Profile
+
+Each time a gateway uploads a meter's load profile, the server keeps the file. This page lists those files, shows their contents, and lets you download them.
+
+![Load Profile file list and viewer](images/lp-20-files.png)
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **Select Site** | Choose the site. The meter field then loads that site's load-profile meters. |
+| 2 | **Meter** (Company/Meter ID) | Type or pick the meter ID. The suggestions show *tenant – meter ID*. The file list loads when you pick a meter. |
+| 3 | **Page** | The file list shows 10 files per page, newest first. Type or step to another page number to see older files. |
+| 4 | **File name** (button) | Shows the file's contents in the **Log** panel on the right. |
+| 5 | **Download** | Downloads that file as a text file, exactly as the gateway sent it. |
+| 6 | **Log** panel | Shows the selected file. The preview stops after **1,000 lines**. Use **Download** to get the whole file. |
+
+Under the list, **Total Files** and **Total Pages** show how many files the meter has. File names follow the pattern `METER_lp1_YYYY-MM-DD.txt`, so the date in the name tells you which day's upload it is.
+
+Page 2 of the same meter:
+
+![File list page 2](images/lp-21-files-page2.png)
+
+### 7.4 Load Profile Logs report
+
+**Menu:** Report → Load Profile Logs
+
+The report shows the interval readings stored in the database for one meter and time range. You can view them on screen or download them as CSV.
+
+![Load Profile Logs filters](images/lp-30-report-form.png)
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **Date Start** | Start of the range, as `YYYY-MM-DD HH:MM:SS`. Click the field to open a calendar (below). The default is **yesterday 00:05:00**. |
+| 2 | **Date End** | End of the range, in the same format. The default is **today 00:00:00**. |
+| 3 | **Sort Date** | **Ascending** (oldest first) or **Descending** (newest first). |
+| 4 | **Select Site** | Choose the site. The meter field then loads that site's load-profile meters. |
+| 5 | **Meter** (Company/Meter ID) | Type or pick the meter. |
+| 6 | **Submit** | Runs the report. |
+
+**Date picker.** Click **Date Start** or **Date End** to open the calendar. Use **‹ ›** to change month, click a day, and use the **clock** icon to set the time. The **✕** icon closes the calendar.
+
+![Date picker](images/lp-33-datepicker.png)
+
+**Result**
+
+![Load Profile Logs result](images/lp-31-report-result.png)
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **DOWNLOAD** | Downloads the same rows as `load-profile.csv`, which opens in Excel. |
+
+The heading shows the meter's tenant name. Each row is one interval:
+
+| Column | Meaning |
+|--------|---------|
+| DateTime | Date and time of the interval reading |
+| Event ID | Event or status code the meter recorded for the interval, as sent by the gateway |
+| CH1 … CH20 | Channel values. Which quantity each channel holds depends on the meter's configuration. In the demo, CH1 = kW and CH2 = kWh delivered. **All values are already multiplied by the meter's Multiplier** ([2.3](#23-meter-management-per-site)). |
+
+A few sites use their own column layout: for example a billing layout of *SEIL, BDATE, TIME, KW_DEL, KWH_DEL, KVARH_DEL, KW_REC, KWH_REC, KVARH_REC*, or a power-quality layout of *Date, Phase, Amplitude(%), Duration, sag/swell, Ave. Amplitude(%)*. The download uses the same columns as the screen.
+
+**Limits.** A report can hold at most **10,000 rows**, which is about 104 days of 15-minute data. For a longer period, run several shorter reports. *No Result Found* means the meter has no stored readings in that range.
+
+### 7.5 Using the report on a phone
+
+On a phone-sized screen, the Load Profile Logs filters are hidden so the results have room. A **brown quarter-circle button** in the bottom-left corner shows or hides the filter panel.
+
+| Filters hidden | Filters shown |
+|:-:|:-:|
+| ![Phone view, filters hidden](images/lp-34-mobile-closed.png) | ![Phone view, filters shown](images/lp-35-mobile-open.png) |
+
+| # | Control | What it does |
+|---|---------|--------------|
+| 1 | **Corner button** | Tap to show the filter panel, then fill it in and tap **Submit**. Tap the button again to hide the panel. If the first tap seems to do nothing, tap once more. |
+
+On a phone, the navigation menus are behind the **☰** button at the top right.
+
+### 7.6 Logout
+
+**Menu:** Hi *username*! ⚙ → Logout. Ends your Load Profile portal session. Always log out when you finish, so the single-login lock does not block your next login.
+
+### 7.7 Load Profile troubleshooting
+
+**A meter is missing from the meter list.**
+Only meters enabled for load profile appear. Check that the meter belongs to the selected site and has load profile enabled in its meter details in the AMR portal. Also check that you have access to that site.
+
+**"Site access denied" or "Meter access denied".**
+You do not have access to that site, or your access has expired. Ask an Admin or OM to add it in AMR [User Management](#28-user-management).
+
+**"Meter is unavailable or ambiguous; select its site."**
+Select the site first, then the meter.
+
+**"Use a valid date range and ASC or DESC order."**
+Dates must be in the form `YYYY-MM-DD HH:MM:SS`, for example `2026-11-28 00:00:00`, and the start must not be after the end.
+
+**"Report exceeds 10000 rows; select a smaller date range."**
+Shorten the date range ([7.4](#74-load-profile-logs-report)).
+
+**A meter's file list is empty, but Status shows recent data (or the reverse).**
+The file list shows files the gateway uploaded, while Status and Logs show readings stored in the database. A short gap between the two is normal while new uploads are imported. If the gap lasts, report it to your administrator.
