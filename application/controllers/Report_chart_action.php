@@ -80,7 +80,7 @@ class Report_chart_action extends CI_Controller {
 	*/
 	$total_intervaltime = round($_total_intervaltime/60,2);
 
-	if($max_wh_total == '0' || $max_wh_total==NULL){
+	if($max_wh_total == '0' || $max_wh_total==NULL || $total_intervaltime <= 0){
 	@$_wh_total=0.00;
 	}else{
 	@$_wh_total=number_format( ( ( ($max_wh_total-$min_wh_total) / $total_intervaltime) * $meter_multiplier )+0, 2, '.', '');

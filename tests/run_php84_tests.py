@@ -53,6 +53,7 @@ def main():
                        "meter_upload_page_test.php",
                        "report_download_test.php",
                        "report_exports_test.php",
+                       "report_chart_interval_test.php",
                        "meter_ingest_discard_test.php",
                        "mariadb118_policy_test.php"):
             run([binary, "-d", "error_reporting=32767", str(ROOT / "tests" / script)])
