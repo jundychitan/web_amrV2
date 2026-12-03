@@ -17,6 +17,12 @@ foreach (array(array('datetime', '2026-02-30 16:00:00'), array('meter_id', ''), 
     try { $parser->parse($bad); throw new RuntimeException('Malformed input accepted'); }
     catch (InvalidArgumentException $expected) {}
 }
+// Line-to-line voltages: either spelling, and 0 from gateways that do not send them.
+$line = $post; $line['vab'] = '401.5'; $line['Vbc'] = '402.5'; $line['Vac'] = '403.5';
+$result = $parser->parse($line);
+if ($result['data']['vab'] !== 401.5 || $result['data']['vbc'] !== 402.5 || $result['data']['vac'] !== 403.5) throw new RuntimeException('Line voltages not read');
+$result = $parser->parse($post);
+if ($result['data']['vab'] !== 0.0 || $result['data']['vbc'] !== 0.0 || $result['data']['vac'] !== 0.0) throw new RuntimeException('Missing line voltages did not default to 0');
 // Blank data defaults to 0.
 $blank = $post; $blank['watt'] = ''; $blank['vrms_a'] = ' '; $blank['relay_status'] = ''; $blank['save_to_meter_data'] = '';
 $result = $parser->parse($blank);

@@ -31,13 +31,15 @@ class Meter_reading_payload {
             throw new InvalidArgumentException('Invalid reading datetime.');
         }
         $data = array('location' => $location, 'meter_id' => $meter, 'datetime' => $datetime);
-        $fields = array('vrms_a','vrms_b','vrms_c','irms_a','irms_b','irms_c','freq','pf','watt','va','var',
+        $fields = array('vrms_a','vrms_b','vrms_c','vab','vbc','vac','irms_a','irms_b','irms_c','freq','pf','watt','va','var',
             'wh_del','wh_rec','wh_net','wh_total','varh_neg','varh_pos','varh_net','varh_total','vah_total',
             'max_rec_kw_dmd','max_del_kw_dmd','max_pos_kvar_dmd','max_neg_kvar_dmd',
             'v_ph_angle_a','v_ph_angle_b','v_ph_angle_c','i_ph_angle_a','i_ph_angle_b','i_ph_angle_c');
         foreach ($fields as $key) {
             $alias = preg_replace('/^v_ph_angle_/', 'vpha_', $key);
             $alias = preg_replace('/^i_ph_angle_/', 'ipha_', $alias);
+            // Line-to-line voltages may arrive as vab or Vab.
+            $alias = preg_replace('/^v(?=(ab|bc|ac)$)/', 'V', $alias);
             // Blank or missing numeric fields default to 0.
             $value = $this->filled($post, $key) ? $post[$key] : ($this->filled($post, $alias) ? $post[$alias] : 0);
             if (is_string($value)) $value = trim($value);

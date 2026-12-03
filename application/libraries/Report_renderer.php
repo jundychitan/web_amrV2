@@ -290,16 +290,15 @@ class Report_renderer {
 	echo "<br>";
 
 	echo "<div class='table-data-span'>";
-	echo "<table class='table table-striped' border='1' bordercolor='#bdbdbd'><thead><tr class='report'><th style='text-align:left !important;' >#</th>";
-	echo "<th style='text-align:left !important;'>Datetime</th><th style='text-align:left !important;'>vrms_a</th>";
-	echo "<th style='text-align:left !important;'>vrms_b</th><th style='text-align:left !important;'>vrms_c</th>";
-	echo "<th style='text-align:left !important;'>irms_a</th><th style='text-align:left !important;'>irms_b</th>";
-	echo "<th style='text-align:left !important;'>irms_c</th><th style='text-align:left !important;'>freq</th>";
-	echo "<th style='text-align:left !important;'>pf</th><th style='text-align:left !important;'>kw</th><th style='text-align:left !important;'>kva</th>";
-	echo "<th style='text-align:left !important;'>kvar</th><th style='text-align:left !important;'>kwh_del</th><th style='text-align:left !important;'>kwh_rec</th>";
-	echo "<th style='text-align:left !important;'>kwh_net</th><th style='text-align:left !important;'>kwh_total</th><th style='text-align:left !important;'>kvarh_neg</th>";
-	echo "<th style='text-align:left !important;'>kvarh_pos</th><th style='text-align:left !important;'>kvarh_net</th><th style='text-align:left !important;'>kvarh_total</th><th style='text-align:left !important;'>kvah_total</th>";
-	echo "<th style='text-align:left !important;'>max_rec_kw_dmd</th><th style='text-align:left !important;'>max_rec_kw_dmd_time</th><th style='text-align:left !important;'>mac_address</th></tr></thead><tbody>";
+	// Must stay in the same order as $values below.
+	$headings = array('vrms_a', 'vrms_b', 'vrms_c', 'vab', 'vbc', 'vac', 'irms_a', 'irms_b', 'irms_c',
+		'freq', 'pf', 'kw', 'kva', 'kvar', 'kwh_del', 'kwh_rec', 'kwh_net', 'kwh_total');
+
+	echo "<table class='table table-striped' border='1' bordercolor='#bdbdbd'><thead><tr class='report'>";
+	foreach (array_merge(array('#', 'Datetime'), $headings, array('mac_address')) as $heading) {
+		echo "<th style='text-align:left !important;'>$heading</th>";
+	}
+	echo "</tr></thead><tbody>";
 	$objPHPExcel->setActiveSheetIndex(0)
 	->setCellValue('A1', 'Report')
 
@@ -328,63 +327,18 @@ class Report_renderer {
 	//merge
 	$objPHPExcel->setActiveSheetIndex(0)->mergeCells('A1:E1');
 
-	$objPHPExcel->setActiveSheetIndex(0)
-	->setCellValue('A7', '#')
-	->setCellValue('B7', 'Date Time')
-	->setCellValue('C7', 'vrms_a')
-	->setCellValue('D7', 'vrms_b')
-	->setCellValue('E7', 'vrms_c')
-	->setCellValue('F7', 'irms_a')
-	->setCellValue('G7', 'irms_b')
-	->setCellValue('H7', 'irms_c')
-	->setCellValue('I7', 'freq')
-	->setCellValue('J7', 'pf')
-	->setCellValue('K7', 'kw')
-	->setCellValue('L7', 'kva')
-	->setCellValue('M7', 'kvar')
-	->setCellValue('N7', 'kwh_del')
-	->setCellValue('O7', 'kwh_rec')
-	->setCellValue('P7', 'kwh_net')
-	->setCellValue('Q7', 'kwh_total')
-	->setCellValue('R7', 'kvarh_neg')
-	->setCellValue('S7', 'kvarh_pos')
-	->setCellValue('T7', 'kvarh_net')
-	->setCellValue('U7', 'kvarh_total')
-	->setCellValue('V7', 'kvah_total')
-	->setCellValue('W7', 'max_rec_kw_dmd')
-	->setCellValue('X7', 'max_rec_kw_dmd_time');
-
-	$objPHPExcel->getActiveSheet()->getColumnDimension('A')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('B')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('C')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('D')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('E')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('F')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('G')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('H')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('I')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('J')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('K')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('L')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('M')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('N')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('o')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('p')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('q')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('r')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('s')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('t')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('u')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('v')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('w')->setAutoSize(true);
-	$objPHPExcel->getActiveSheet()->getColumnDimension('x')->setAutoSize(true);
+	$sheet = $objPHPExcel->setActiveSheetIndex(0);
+	foreach (array_merge(array('#', 'Date Time'), $headings) as $column => $heading) {
+		$sheet->setCellValueByColumnAndRow($column, 7, $heading);
+		$sheet->getColumnDimensionByColumn($column)->setAutoSize(true);
+	}
 
 	/*styling excel */
 	$objPHPExcel->getActiveSheet(0)->getStyle('A1:N1')->getFont()->setBold(true);
 	$objPHPExcel->getActiveSheet(0)->getStyle('D2:D6')->getFont()->setBold(true);
 
 	$objPHPExcel->getActiveSheet(0)->getStyle('A1:A6')->getFont()->setBold(true);
-	$objPHPExcel->getActiveSheet()->getStyle('A7:X7')->getFont()->setBold(true);
+	$objPHPExcel->getActiveSheet()->getStyle('A7:T7')->getFont()->setBold(true);
 
 	$style = array(
 	'alignment' => array(
@@ -394,116 +348,21 @@ class Report_renderer {
 
 	$no_excl = 8;
 	$n = 1;
-	foreach ($data_result_row as $meter_all_logs_report_result){
+	foreach ($data_result_row as $reading){
 
-	$meter_id_col = $meter_all_logs_report_result['meter_id'];
-	$location_col = $meter_all_logs_report_result['location'];
-	$datetime_col = $meter_all_logs_report_result['datetime'];
-	$vrms_a_col = $meter_all_logs_report_result['vrms_a'];
-	$vrms_b_col = $meter_all_logs_report_result['vrms_b'];
-	$vrms_c_col = $meter_all_logs_report_result['vrms_c'];
-	$irms_a_col = $meter_all_logs_report_result['irms_a'];
-	$irms_b_col = $meter_all_logs_report_result['irms_b'];
-	$irms_c_col = $meter_all_logs_report_result['irms_c'];
-	$freq_col = $meter_all_logs_report_result['freq'];
-	$pf_col = $meter_all_logs_report_result['pf'];
-	$watt_col = $meter_all_logs_report_result['watt'];
-	$va_col = $meter_all_logs_report_result['va'];
-	$var_col = $meter_all_logs_report_result['var'];
-	$wh_del_col = $meter_all_logs_report_result['wh_del'];
-	$wh_rec_col = $meter_all_logs_report_result['wh_rec'];
-	$wh_net_col = $meter_all_logs_report_result['wh_net'];
-	$wh_total_col = $meter_all_logs_report_result['wh_total'];
-	$varh_neg_col = $meter_all_logs_report_result['varh_neg'];
-	$varh_pos_col = $meter_all_logs_report_result['varh_pos'];
-	$varh_net_col = $meter_all_logs_report_result['varh_net'];
-	$varh_total_col = $meter_all_logs_report_result['varh_total'];
-	$vah_total_col = $meter_all_logs_report_result['vah_total'];
+	$values = array($reading['vrms_a'], $reading['vrms_b'], $reading['vrms_c'],
+		$reading['vab'], $reading['vbc'], $reading['vac'],
+		$reading['irms_a'], $reading['irms_b'], $reading['irms_c'],
+		$reading['freq'], $reading['pf'], $reading['watt'], $reading['va'], $reading['var'],
+		$reading['wh_del'], $reading['wh_rec'], $reading['wh_net'], $reading['wh_total']);
 
-	$max_rec_kw_dmd_col = $meter_all_logs_report_result['max_rec_kw_dmd'];
-	$max_rec_kw_dmd_time_col = $meter_all_logs_report_result['max_rec_kw_dmd_time'];
-	$max_del_kw_dmd_col = $meter_all_logs_report_result['max_del_kw_dmd'];
-	$max_del_kw_dmd_time_col = $meter_all_logs_report_result['max_del_kw_dmd_time'];
+	echo "<tr><td>$n</td><td nowrap='nowrap'>".$reading['datetime']."</td>";
+	foreach ($values as $value) { echo "<td>$value</td>"; }
+	echo "<td>".$reading['mac_addr']."</td></tr>";
 
-	$max_pos_kvar_dmd_col = $meter_all_logs_report_result['max_pos_kvar_dmd'];
-	$max_pos_kvar_dmd_time_col = $meter_all_logs_report_result['max_pos_kvar_dmd_time'];
-	$max_neg_kvar_dmd_col = $meter_all_logs_report_result['max_neg_kvar_dmd'];
-	$max_neg_kvar_dmd_time = $meter_all_logs_report_result['max_neg_kvar_dmd_time'];
-	$mac_addr = $meter_all_logs_report_result['mac_addr'];
-
-	echo "<tr>";
-	echo "<td>$n</td>";
-	echo "<td nowrap='nowrap'>$datetime_col</td>";
-	echo "<td>$vrms_a_col</td>";
-	echo "<td>$vrms_b_col</td>";
-	echo "<td>$vrms_c_col</td>";
-	echo "<td>$irms_a_col</td>";
-	echo "<td>$irms_b_col</td>";
-	echo "<td>$irms_c_col</td>";
-	echo "<td>$freq_col</td>";
-	echo "<td>$pf_col</td>";
-	echo "<td>$watt_col</td>";
-	echo "<td>$va_col</td>";
-	echo "<td>$var_col</td>";
-	echo "<td>$wh_del_col</td>";
-	echo "<td>$wh_rec_col</td>";
-	echo "<td>$wh_net_col</td>";
-	echo "<td>$wh_total_col</td>";
-	echo "<td>$varh_neg_col</td>";
-	echo "<td>$varh_pos_col</td>";
-	echo "<td>$varh_net_col</td>";
-	echo "<td>$varh_total_col</td>";
-	echo "<td>$vah_total_col</td>";
-	echo "<td>$max_rec_kw_dmd_col</td>";
-	echo "<td>$max_rec_kw_dmd_time_col</td>";
-	echo "<td>$mac_addr</td>";
-	/*
-	REMOVE AUGUST 11, 2020
-	echo "<td>$max_del_kw_dmd_col</td>";
-	echo "<td>$max_del_kw_dmd_time_col</td>";
-	echo "<td>$max_pos_kvar_dmd_col</td>";
-	echo "<td>$max_pos_kvar_dmd_time_col</td>";
-	echo "<td>$max_neg_kvar_dmd_col</td>";
-	echo "<td>$max_neg_kvar_dmd_time</td>";
-	*/
-	echo "</tr>";
-
-	$objPHPExcel->setActiveSheetIndex(0)
-	 ->setCellValue('A'.$no_excl, $n)
-	->setCellValue('B'.$no_excl, $datetime_col)
-	->setCellValue('C'.$no_excl, $vrms_a_col)
-	->setCellValue('D'.$no_excl, $vrms_b_col)
-	->setCellValue('E'.$no_excl, $vrms_b_col)
-	->setCellValue('F'.$no_excl, $irms_a_col)
-	->setCellValue('G'.$no_excl, $irms_b_col)
-	->setCellValue('H'.$no_excl, $irms_c_col)
-	->setCellValue('I'.$no_excl, $freq_col)
-	->setCellValue('J'.$no_excl, $pf_col)
-	->setCellValue('K'.$no_excl, $watt_col)
-	->setCellValue('L'.$no_excl, $va_col)
-	->setCellValue('M'.$no_excl, $var_col)
-	->setCellValue('N'.$no_excl, $wh_del_col)
-	->setCellValue('O'.$no_excl, $wh_rec_col)
-	->setCellValue('P'.$no_excl, $wh_net_col)
-	->setCellValue('Q'.$no_excl, $wh_total_col)
-	->setCellValue('R'.$no_excl, $varh_neg_col)
-	->setCellValue('S'.$no_excl, $varh_pos_col)
-	->setCellValue('T'.$no_excl, $varh_net_col)
-	->setCellValue('U'.$no_excl, $varh_total_col)
-	->setCellValue('V'.$no_excl, $vah_total_col)
-
-	->setCellValue('w'.$no_excl, $max_rec_kw_dmd_col)
-	->setCellValue('x'.$no_excl, $max_rec_kw_dmd_time_col);
-/*
-REMOVE AUGUST 11, 2020
-->setCellValue('y'.$no_excl, $max_del_kw_dmd_col)
-->setCellValue('z'.$no_excl, $max_del_kw_dmd_time_col)
-->setCellValue('aa'.$no_excl, $max_pos_kvar_dmd_col)
-->setCellValue('ab'.$no_excl, $max_pos_kvar_dmd_time_col)
-->setCellValue('ac'.$no_excl, $max_neg_kvar_dmd_col)
-->setCellValue('ad'.$no_excl, $max_neg_kvar_dmd_time)
-*/
-
+	foreach (array_merge(array($n, $reading['datetime']), $values) as $column => $value) {
+		$sheet->setCellValueByColumnAndRow($column, $no_excl, $value);
+	}
 
 	$no_excl++;
 

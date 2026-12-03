@@ -52,6 +52,10 @@ def call(client, base, action, method, parameters, expected=200):
     return fixture.request(client, base, path, expected, method, encoded)
 
 
+RAW_COLUMNS = b"""# Datetime vrms_a vrms_b vrms_c vab vbc vac irms_a irms_b irms_c freq pf kw kva kvar
+kwh_del kwh_rec kwh_net kwh_total mac_address""".split()
+
+
 def link(html):
     return re.search(rb"/index\.php/report_download/index/[a-f0-9]{64}", html)[0].decode()
 
@@ -160,6 +164,15 @@ def main():
                 call(selected, base, "view_offline_gateway", "POST", {"site_id": "0"}, 403)
                 call(selected, base, "view_offline_meters", "POST", {"site_id": "1", "rtu_id": "43"}, 403)
                 own_html, _ = call(selected, base, "meter_logs_post", "POST", METER)
+                assert re.findall(rb"<th[^>]*>([^<]*)</th>", own_html) == RAW_COLUMNS, "raw data columns"
+                cells = re.findall(rb"<td[^>]*>([^<]*)</td>", own_html)
+                assert cells[2:8] == [b"231", b"232", b"233", b"401", b"402", b"403"], cells
+                assert len(cells) == len(RAW_COLUMNS)
+                with zipfile.ZipFile(io.BytesIO(fixture.request(selected, base, link(own_html))[0])) as book:
+                    xml = book.read("xl/worksheets/sheet1.xml")
+                    for cell, value in zip(b"CDEFGH", (231, 232, 233, 401, 402, 403)):
+                        assert re.search(b'<c r="%c8"[^>]*><v>%d</v>' % (cell, value), xml), "raw data workbook"
+                    assert b'r="T7"' in xml and b'r="U7"' not in xml
                 fixture.request(selected, base, "/index.php/fixture/revoke")
                 fixture.request(selected, base, link(own_html), 403)
                 client = fixture.client()

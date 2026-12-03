@@ -42,6 +42,11 @@
 	$vrms_b = post_number('vrms_b');
 	$vrms_c = post_number('vrms_c');
 
+	/* Line-to-line voltages */
+	$vab = post_number('vab', 'Vab');
+	$vbc = post_number('vbc', 'Vbc');
+	$vac = post_number('vac', 'Vac');
+
 	$irms_a = post_number('irms_a');
 	$irms_b = post_number('irms_b');
 	$irms_c = post_number('irms_c');
@@ -98,6 +103,9 @@
                             vrms_a,
 							vrms_b,
 							vrms_c,
+							vab,
+							vbc,
+							vac,
                             irms_a,
 							irms_b,
 							irms_c,
@@ -139,6 +147,9 @@
                            '$vrms_a',
 						   '$vrms_b',
 						   '$vrms_c',
+						   '$vab',
+						   '$vbc',
+						   '$vac',
 						   '$irms_a',
 						   '$irms_b',
 						   '$irms_c',
@@ -247,6 +258,9 @@
 		'vrms_a'                => $vrms_a,
 		'vrms_b'                => $vrms_b,
 		'vrms_c'                => $vrms_c,
+		'vab'                   => $vab,
+		'vbc'                   => $vbc,
+		'vac'                   => $vac,
 		'irms_a'                => $irms_a,
 		'irms_b'                => $irms_b,
 		'irms_c'                => $irms_c,
