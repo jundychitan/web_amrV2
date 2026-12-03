@@ -5,6 +5,7 @@
 <div class="box">
 <div class="content-wrap">
 <img src="<?php echo base_url(); ?>templates/layouts/images/logo.png" alt="" style="width:43%">
+<?php $site_logo_style = 'width:50%; margin-left:4%;'; include APPPATH.'views/templates/site_logo.php'; ?>
 <br>
 <br>
 <?php

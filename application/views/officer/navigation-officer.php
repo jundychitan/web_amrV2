@@ -10,6 +10,7 @@
 <a class="navbar-brand navbar-brand-style" href="#">
 <div align="center">
 <img src="<?php echo base_url(); ?>templates/layouts/images/logo-navs.png" alt="" style="width:70px;">
+<?php $site_logo_style = 'height:56px; margin-left:8px;'; include APPPATH.'views/templates/site_logo.php'; ?>
 <br />
 <!--<b>Primark</b>-->
 </div>

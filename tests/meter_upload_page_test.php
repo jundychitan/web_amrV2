@@ -94,6 +94,8 @@ require APPPATH.'views/admin/navigation-admin.php';
 $navigation = ob_get_clean();
 page_check(strpos($navigation, '/amr/index.php/admin/meter_upload">Meter Upload</a>') !== FALSE,
     'Maintenance entry points to new page');
+page_check(strpos($navigation, 'logo-navs.png') !== FALSE && strpos($navigation, 'site-logo') === FALSE,
+    'optional site logo absent where no image is installed');
 $controller->load->views = array();
 $controller->admin_model->calls = 0;
 $controller->session->role = 'BA';
