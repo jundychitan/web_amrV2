@@ -45,7 +45,7 @@
 	/* Line-to-line voltages */
 	$vab = post_number('vab', 'Vab');
 	$vbc = post_number('vbc', 'Vbc');
-	$vac = post_number('vac', 'Vac');
+	$vca = post_number('vca', isset($_POST['Vca']) ? 'Vca' : (isset($_POST['vac']) ? 'vac' : 'Vac')); /* some gateways send "vac" */
 
 	$irms_a = post_number('irms_a');
 	$irms_b = post_number('irms_b');
@@ -105,7 +105,7 @@
 							vrms_c,
 							vab,
 							vbc,
-							vac,
+							vca,
                             irms_a,
 							irms_b,
 							irms_c,
@@ -149,7 +149,7 @@
 						   '$vrms_c',
 						   '$vab',
 						   '$vbc',
-						   '$vac',
+						   '$vca',
 						   '$irms_a',
 						   '$irms_b',
 						   '$irms_c',
@@ -260,7 +260,7 @@
 		'vrms_c'                => $vrms_c,
 		'vab'                   => $vab,
 		'vbc'                   => $vbc,
-		'vac'                   => $vac,
+		'vca'                   => $vca,
 		'irms_a'                => $irms_a,
 		'irms_b'                => $irms_b,
 		'irms_c'                => $irms_c,

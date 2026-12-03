@@ -291,7 +291,7 @@ class Report_renderer {
 
 	echo "<div class='table-data-span'>";
 	// Must stay in the same order as $values below.
-	$headings = array('vrms_a', 'vrms_b', 'vrms_c', 'vab', 'vbc', 'vac', 'irms_a', 'irms_b', 'irms_c',
+	$headings = array('vrms_a', 'vrms_b', 'vrms_c', 'vab', 'vbc', 'vca', 'irms_a', 'irms_b', 'irms_c',
 		'freq', 'pf', 'kw', 'kva', 'kvar', 'kwh_del', 'kwh_rec', 'kwh_net', 'kwh_total');
 
 	echo "<table class='table table-striped' border='1' bordercolor='#bdbdbd'><thead><tr class='report'>";
@@ -351,7 +351,7 @@ class Report_renderer {
 	foreach ($data_result_row as $reading){
 
 	$values = array($reading['vrms_a'], $reading['vrms_b'], $reading['vrms_c'],
-		$reading['vab'], $reading['vbc'], $reading['vac'],
+		$reading['vab'], $reading['vbc'], $reading['vca'],
 		$reading['irms_a'], $reading['irms_b'], $reading['irms_c'],
 		$reading['freq'], $reading['pf'], $reading['watt'], $reading['va'], $reading['var'],
 		$reading['wh_del'], $reading['wh_rec'], $reading['wh_net'], $reading['wh_total']);

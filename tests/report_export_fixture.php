@@ -30,7 +30,7 @@ class Report_export_fixture extends CI_Model {
             'device_ip_range' => '192.0.2.0/24', 'ip_netmask' => '255.255.255.0', 'ip_gateway' => '192.0.2.1',
             'wh_total' => 1000.25, 'min_wh_total' => 1000.25, 'max_wh_total' => 2500.75,
             'current_reading' => 3000, 'prev_reading' => 2000, 'past_two_months_reading' => 1000,
-            'vrms_a' => 231, 'vrms_b' => 232, 'vrms_c' => 233, 'vab' => 401, 'vbc' => 402, 'vac' => 403,
+            'vrms_a' => 231, 'vrms_b' => 232, 'vrms_c' => 233, 'vab' => 401, 'vbc' => 402, 'vca' => 403,
             'datetime' => '2026-11-01 00:15:00', 'date_start' => '2026-11-01 00:00:00',
             'date_end' => '2026-11-01 00:15:00', 'min_date' => '2026-11-01 00:00:00',
             'max_date' => '2026-11-01 00:15:00', 'min_datetime' => '2026-11-01 00:00:00',

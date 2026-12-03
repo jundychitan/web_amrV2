@@ -52,7 +52,7 @@ def call(client, base, action, method, parameters, expected=200):
     return fixture.request(client, base, path, expected, method, encoded)
 
 
-RAW_COLUMNS = b"""# Datetime vrms_a vrms_b vrms_c vab vbc vac irms_a irms_b irms_c freq pf kw kva kvar
+RAW_COLUMNS = b"""# Datetime vrms_a vrms_b vrms_c vab vbc vca irms_a irms_b irms_c freq pf kw kva kvar
 kwh_del kwh_rec kwh_net kwh_total mac_address""".split()
 
 
