@@ -1282,7 +1282,9 @@ configuration; protect this document appropriately when sharing it.
 
 - The application is this **CodeIgniter `web_amrV2`** project. It is not the
   separate Laravel `camr_robinsons` project; their schemas are incompatible.
-- Test: `172.104.42.220`, HTTP app `http://172.104.42.220/amr/`.
+- Test: `172.104.42.220`, app `https://amr.dychitan.com/amr/` (HTTPS since
+  2026-12-11; see [Test server HTTPS](#test-server-https-2026-12-11)).
+  Gateways may still use the IP over HTTP.
 - MARIGOLD production-side host: `172.16.47.155`, Debian 13, hostname
   `mamasitas` (`mamasitas.workgroup` locally). The app is at
   `http://172.16.47.155/amr/`; it is reachable only where routing and firewall
@@ -1354,7 +1356,8 @@ connection only, not access from all devices.
   access to application/system files and generated reports, and redirects
   `/` and `/amr` to `/amr/`. A local-only staging site was disabled after
   checks. `/check_time.php` was added to production after initial activation;
-  the test server did not have this route when compared.
+  the test server did not have this route when compared (added there on
+  2026-12-11).
 - HTTP by IP was explicitly requested. `AMR_BASE_URL` is the production IP
   URL and `AMR_ALLOW_HTTP_IP=1`; this makes the production configuration accept
   an HTTP IPv4 URL and disables the Secure cookie flag. Passwords, sessions,
@@ -1460,6 +1463,63 @@ records. The previous production gateway code, route, and Apache configuration
 were saved under `/secure/web-amr/rollback-gateway-20261109`; assess concurrent
 traffic and preserve new readings before any rollback. A database backup and a
 reconciliation plan remain necessary before a cutover or destructive recovery.
+
+### Test server HTTPS (2026-12-11)
+
+The test server `172.104.42.220` now serves the browser UI at
+**`https://amr.dychitan.com/amr/`**. This applies to the test server only;
+MARIGOLD (`172.16.47.155`) is a private address, still uses HTTP by IP, and
+cannot use this HTTP-01 Let's Encrypt method.
+
+- **DNS:** `A amr.dychitan.com -> 172.104.42.220` at the dychitan.com DNS host.
+- **Apache, port 80** (`/etc/apache2/sites-available/001-web-amr.conf`):
+  `ServerName amr.dychitan.com` with `ServerAlias 172.104.42.220`. Keep the IP
+  alias: without it, requests to the IP fall through to `000-default.conf`
+  and gateways would stop reaching the app.
+- **Certificate:** `certbot --apache -d amr.dychitan.com` (Let's Encrypt;
+  `certbot renew --dry-run` passed). Certbot created
+  `001-web-amr-le-ssl.conf` (port 443, same aliases and rewrite rules) and
+  appended an HTTP-to-HTTPS redirect at the end of the port 80 site.
+- **Gateway paths stay on HTTP.** The redirect is the last rule, so only
+  paths without an earlier `[PT,L]` rule are redirected. `/http_post_server.php`,
+  `/amr/http_post_server.php`, `/check_time.php` and the
+  `/rtu/index.php/rtu/rtu_check_update/...` paths each have their own rule
+  before it, in both the port 80 and port 443 sites. When adding a gateway
+  path, add its rule above the redirect in **both** files, or gateways will
+  receive a 301 they generally do not follow for POSTs.
+- **`/check_time.php` on the test server:** it was missing. The Apache rule
+  `RewriteRule ^/check_time\.php$ /amr/index.php/check_time.php [PT,L,QSA]`
+  was added to both sites, and the route
+  `$route['check_time\.php'] = 'meter_ingest/check_time';` was hand-added to
+  the live `application/config/routes.php` (backup `/root/routes.php.bak`).
+  `web-amr-deploy` does not update `routes.php` and reported no drift after
+  the edit. `GET http://172.104.42.220/check_time.php` returns `200` with the
+  server time.
+- **Application base URL** (`/etc/web-amr/web-amr.env`, backup
+  `/root/web-amr.env.bak`): `AMR_BASE_URL=https://amr.dychitan.com/amr/` and
+  `AMR_ALLOW_HTTP_IP=0`, followed by `systemctl restart php8.4-fpm` (a reload
+  does not re-read the environment file). With the old IP base URL, pages
+  served over HTTPS linked their scripts, styles and login form to
+  `http://172.104.42.220/...`, and browsers reported "Not secure". Session
+  cookies are now `Secure`, so browser logins work only over HTTPS.
+
+Recommended follow-ups (check whether each was done before relying on it):
+
+- Change the certbot redirect in the port 80 site from
+  `https://%{SERVER_NAME}%{REQUEST_URI}` to
+  `https://amr.dychitan.com%{REQUEST_URI}`, so browser visits by IP go to the
+  domain instead of `https://172.104.42.220/`, which has no matching
+  certificate.
+- Set `"url"` in `/var/lib/web-amr-deploy/config.json` to
+  `https://amr.dychitan.com`. `web-amr-deploy` health checks request `/amr/`
+  from that address and fail if it is redirected to the IP over HTTPS. Run
+  `web-amr-deploy check` afterwards.
+- Remove the obsolete `172-104-42-220.sslip.io` certificate, whose renewal
+  fails, after confirming no enabled site references it:
+  `grep -rn sslip.io /etc/apache2/sites-enabled/`, then
+  `certbot delete --cert-name 172-104-42-220.sslip.io`.
+- Move gateways to `https://amr.dychitan.com` only after confirming their
+  firmware supports HTTPS; the IP cannot get a certificate.
 
 ## 13. Guarded Git-based updates on the test server
 
