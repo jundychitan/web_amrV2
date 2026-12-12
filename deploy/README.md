@@ -1,5 +1,8 @@
 # Step-by-step deployment: PHP 8.4 and MariaDB 11.8
 
+> **Fresh install on a new Debian 13 server** (empty database, first Admin,
+> no migration): see [INSTALL-debian13.md](INSTALL-debian13.md).
+
 > **Operating record, 2026-11-09:** The test deployment and the MARIGOLD VPN
 > deployment described in [section 12](#12-deployment-and-vpn-operating-record)
 > are already running. They currently use HTTP by explicit request and do not
